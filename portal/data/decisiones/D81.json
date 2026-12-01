@@ -1,0 +1,14 @@
+{
+  "id": "D81",
+  "estado": "decidida",
+  "fecha": "2026-12-01T23:20+01:00",
+  "fechaRespuesta": "2026-12-01T23:20+01:00",
+  "pregunta": "¿Cómo aprende la cámara de las correcciones de los usuarios?",
+  "opciones": [
+    "Correcciones en texto, sin fotos, con interruptor encendido por defecto",
+    "Enviar las fotos",
+    "No aprender de los usuarios"
+  ],
+  "respuesta": "Cuando alguien añade los alimentos de una foto, la app manda en texto lo que dijo Gemini y lo que dejó el usuario al final (alimento y gramos), nunca la foto ni quién es. Un robot de GitHub junta las correcciones y solo da por buena una cuando la repiten varias personas; todos los móviles la descargan. Se puede apagar con el interruptor «Ayudar a mejorar la cámara», que viene encendido.",
+  "porque": "Mikel no tiene fotos pesadas para un banco de pruebas y pidió que la app aprendiera de lo que usa la gente (01/12/2026). Las fotos no se suben porque el repositorio es público y pueden salir caras o casas."
+}

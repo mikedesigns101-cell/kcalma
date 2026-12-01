@@ -12,3 +12,6 @@ datos/crudo/
 datos/salida/*.db
 datos/salida/*.csv
 .claude/
+
+# Carpetas de trabajo de las subramas
+.worktrees/
