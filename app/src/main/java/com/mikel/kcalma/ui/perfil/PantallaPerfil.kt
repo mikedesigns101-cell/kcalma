@@ -99,6 +99,7 @@ class AccionesPerfil(
     val onApariencia: () -> Unit = {},
     val onPodometro: () -> Unit = {},
     val onAmigos: () -> Unit = {},
+    val onMejorarCamara: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,6 +115,8 @@ fun PantallaPerfil(
     podometro: String = "",
     /** Resumen del grupo de amigos («2.º este mes», «Sin grupo»). */
     amigos: String = "",
+    /** Si se mandan las correcciones de la foto para mejorar la cámara. */
+    mejorarCamara: Boolean = true,
     /** Nombre del tema de color elegido. */
     tema: String = "",
     onPestana: (Pestana) -> Unit,
@@ -186,6 +189,13 @@ fun PantallaPerfil(
                 Fila(Ic.LLAVE, "Clave de Gemini", if (claveGuardada) "Guardada" else "Sin clave", valorColor = if (claveGuardada) c.verde else c.aviso) {
                     if (claveGuardada) dialogo = "clave" else acciones.onClave()
                 }
+            }
+            Grupo("Ayuda a la cámara") {
+                Fila(Ic.INFO, "Ayudar a mejorar la cámara", if (mejorarCamara) "Activado" else "Apagado", valorColor = if (mejorarCamara) c.verde else null, onClick = acciones.onMejorarCamara)
+                Text(
+                    "Si corriges un alimento o sus gramos, se envía esa corrección (nunca la foto ni datos tuyos) para que la cámara acierte más.",
+                    style = t.diminuto, color = c.texto3, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
             }
             Grupo("Datos y ayuda") {
                 Fila(Ic.COPIA, "Copia de seguridad", "Exportar · Importar") { dialogo = "copia" }

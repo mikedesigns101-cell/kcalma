@@ -21,6 +21,8 @@ data class Reconocido(
     val grasas100: Double,
     /** Cómo está cocinado según la IA: tal_cual, hervido, plancha, horno, airfryer o frito. */
     val cocinado: String = "",
+    /** Piezas que ve o dice la IA («2 huevos» = 2); null si el alimento no se cuenta por piezas. */
+    val unidades: Double? = null,
 )
 
 sealed interface Respuesta<out T> {
@@ -77,6 +79,7 @@ object Gemini {
         - kcal_100g, proteinas_100g, hidratos_100g, grasas_100g: valores típicos por 100 g de ese alimento así preparado.
         - cocinado: cómo está hecho ese alimento (plancha o sartén con poco aceite = plancha; rebozado o en mucho aceite = frito);
           tal_cual si está crudo, es un producto listo para comer o no se sabe.
+        - unidades: solo si el alimento se cuenta por piezas enteras (1 plátano, 2 huevos, 3 croquetas): cuántas son. Si no, no lo pongas.
         Si no hay comida en la foto, devuelve la lista vacía.
     """.trimIndent()
 
@@ -86,6 +89,7 @@ object Gemini {
           "nombre":{"type":"STRING"},"busqueda":{"type":"STRING"},"gramos":{"type":"NUMBER"},
           "confianza":{"type":"STRING","enum":["alta","media","baja"]},"de_la_nota":{"type":"BOOLEAN"},
           "cocinado":{"type":"STRING","enum":["tal_cual","hervido","plancha","horno","airfryer","frito"]},
+          "unidades":{"type":"NUMBER","nullable":true},
           "kcal_100g":{"type":"NUMBER"},"proteinas_100g":{"type":"NUMBER"},"hidratos_100g":{"type":"NUMBER"},"grasas_100g":{"type":"NUMBER"}},
           "required":["nombre","busqueda","gramos","confianza","de_la_nota","kcal_100g","proteinas_100g","hidratos_100g","grasas_100g"]}}},
          "required":["alimentos"]}
@@ -126,6 +130,7 @@ object Gemini {
         - cocinado: plancha, frito, horno, airfryer o hervido si lo dice; si no lo dice, tal_cual.
         - confianza: alta si dijo los gramos; media si los has estimado tú; baja si no se entiende bien.
         - de_la_nota: siempre false.
+        - unidades: solo si dice piezas (1 plátano, 2 huevos): cuántas son. Si dice gramos o no es una pieza, no lo pongas.
         - kcal_100g, proteinas_100g, hidratos_100g, grasas_100g: valores típicos por 100 g de ese alimento así preparado.
         Si no dice ninguna comida, devuelve la lista vacía.
     """.trimIndent()
@@ -364,6 +369,7 @@ object Gemini {
                 hidratos100 = o.optDouble("hidratos_100g", 0.0),
                 grasas100 = o.optDouble("grasas_100g", 0.0),
                 cocinado = o.optString("cocinado"),
+                unidades = if (o.isNull("unidades")) null else o.optDouble("unidades").takeIf { !it.isNaN() && it in 0.5..20.0 },
             )
         }.filter { it.gramos > 0 }
     }

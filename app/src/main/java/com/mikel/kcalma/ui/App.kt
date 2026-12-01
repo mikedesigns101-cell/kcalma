@@ -163,6 +163,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         val trabajo = alcance.launch {
             val v = actualizador.comprobar(); if (descarga == null) nueva = v
             com.mikel.kcalma.datos.Comunidad.sincronizar(contexto.applicationContext, repo.diario)
+            repo.correcciones.sincronizar()
+            repo.correcciones.enviarPendientes()
         }
         onPauseOrDispose { trabajo.cancel() }
     }
@@ -199,6 +201,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     var miMarca by remember { mutableStateOf<Competicion.Marca?>(null) }
     var marcasGrupo by remember { mutableStateOf<Map<String, List<Competicion.Marca>>>(emptyMap()) }
     var cargandoAmigos by remember { mutableStateOf(false) }
+    var mejorarCamara by remember { mutableStateOf(repo.correcciones.activo) }
     var compartirDetalle by remember { mutableStateOf(amigos.compartirDetalle) }
     var compartirComidas by remember { mutableStateOf(amigos.compartirComidas) }
     val pedirSalud = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { concedidos ->
@@ -567,6 +570,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 else -> "Apagado"
             },
             amigos = if (grupo == null) "Sin grupo" else "Competición del mes",
+            mejorarCamara = mejorarCamara,
             actividad = when (estadoSalud) {
                 Salud.Estado.CONECTADO -> pasosHoy?.let { "%,d pasos hoy".format(java.util.Locale.US, it).replace(',', '.') } ?: "Conectado"
                 Salud.Estado.SIN_PERMISO -> "Sin conectar"
@@ -585,6 +589,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                     }
                 },
                 onAmigos = { pila.add(Destino.Amigos) },
+                onMejorarCamara = { repo.correcciones.activo = !mejorarCamara; mejorarCamara = !mejorarCamara },
                 onActividad = {
                     when (estadoSalud) {
                         Salud.Estado.CONECTADO -> aviso("Conectado con Health Connect. Se suma la mitad de lo que camines de más.")
@@ -946,6 +951,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onAnadir = { comida, items ->
                 alcance.launch(Dispatchers.IO) {
                     items.filter { it.gramos > 0 }.forEach { i -> repo.diario.anadir(fecha, comida, i.alimento, i.gramos, Unidad.GRAMOS, i.gramos) }
+                    repo.correcciones.enviarPendientes()
                 }
                 pila.removeAt(pila.lastIndex)
                 if (pila.lastOrNull() != Destino.Comida(comida)) pila.add(Destino.Comida(comida))
@@ -960,6 +966,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onAnadir = { comida, items ->
                 alcance.launch(Dispatchers.IO) {
                     items.filter { it.gramos > 0 }.forEach { i -> repo.diario.anadir(fecha, comida, i.alimento, i.gramos, Unidad.GRAMOS, i.gramos) }
+                    repo.correcciones.enviarPendientes()
                 }
                 pila.removeAt(pila.lastIndex)
                 if (pila.lastOrNull() != Destino.Comida(comida)) pila.add(Destino.Comida(comida))

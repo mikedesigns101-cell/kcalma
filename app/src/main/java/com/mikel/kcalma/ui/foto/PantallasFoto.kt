@@ -456,6 +456,8 @@ fun PantallaResultado(
     aviso: String? = null,
     /** Repetir el análisis con el modelo lento y más preciso; null si no procede. */
     onPreciso: (() -> Unit)? = null,
+    /** Si se mandan las correcciones para mejorar la cámara; solo para enseñar la línea que lo explica. */
+    mejorarCamara: Boolean = false,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -501,6 +503,12 @@ fun PantallaResultado(
                 Text(
                     "¿No ha acertado? Analizar con más precisión (tarda hasta un minuto)", style = t.pequeno, color = c.acento, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable(onClick = onPreciso).padding(10.dp),
+                )
+            }
+            if (mejorarCamara && items.isNotEmpty()) item {
+                Text(
+                    "Si corriges algo, se envía la corrección (sin la foto) para mejorar la cámara. Puedes apagarlo en Perfil.",
+                    style = t.diminuto, color = c.texto3, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 )
             }
             item {
@@ -596,7 +604,10 @@ private fun TarjetaItem(item: ItemFoto, onGramos: (Double) -> Unit, onCocinado: 
 @Composable
 private fun ChipConfianza(item: ItemFoto) {
     val c = KcalmaTheme.colores
+    val kcalItem = item.alimento.kcal * item.gramos / 100
+    val rara = item.propuesta?.let { com.mikel.kcalma.dominio.Precision.revisar(item.alimento.kcal, it.kcalIA100, kcalItem, item.estimado) } ?: (kcalItem > 1500)
     val (texto, color) = when {
+        rara -> "Revisa kcal" to c.aviso
         item.estimado -> "Estimado" to c.acento2
         item.confianza == "alta" -> "Seguro" to c.verde
         else -> "Revisa" to c.aviso

@@ -2,6 +2,9 @@ package com.mikel.kcalma.datos
 
 import android.content.Context
 import com.mikel.kcalma.dominio.Alimento
+import com.mikel.kcalma.dominio.CorreccionGlobal
+import com.mikel.kcalma.dominio.Precision
+import com.mikel.kcalma.dominio.normalizar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -10,6 +13,7 @@ class Repositorio(contexto: Context) {
     val catalogo = Catalogo(contexto)
     val diario = Diario(contexto)
     val entrenos = Entrenos(contexto)
+    val correcciones = Correcciones(contexto)
 
     /** [supermercado]: null = todos, "" = solo genéricos. */
     suspend fun buscar(consulta: String, supermercado: String?): List<Alimento> = withContext(Dispatchers.IO) {
@@ -25,12 +29,31 @@ class Repositorio(contexto: Context) {
      * Alimento de la base que corresponde a lo que propone la IA: genéricos primero (de la consulta más
      * estricta a la más amplia) y, si no, cualquier producto. Null si nada encaja.
      */
-    suspend fun emparejar(busqueda: String, nombre: String, kcal100: Double): Alimento? {
+    suspend fun emparejar(busqueda: String, nombre: String, kcal100: Double): Alimento? = emparejarCorregido(busqueda, nombre, kcal100)?.alimento
+
+    /** Alimento elegido y, si viene de una corrección de la comunidad con factor fiable, el factor para los gramos de la IA. */
+    data class Emparejo(val alimento: Alimento, val factor: Double? = null)
+
+    /** Orden: lo que ya eligió este usuario, lo que corrige la comunidad y, por último, el emparejado automático. */
+    suspend fun emparejarCorregido(busqueda: String, nombre: String, kcal100: Double): Emparejo? {
         // Si el usuario ya corrigió antes este mismo alimento, vale su elección
-        withContext(Dispatchers.IO) { runCatching { diario.preferido(busqueda) }.getOrNull() }?.let { return it }
+        withContext(Dispatchers.IO) { runCatching { diario.preferido(busqueda) }.getOrNull() }?.let { return Emparejo(it) }
+        // Si la comunidad lo corrige de forma clara y ese alimento está en este móvil, vale esa corrección
+        Precision.elegirCorreccion(correcciones.globales(), busqueda)?.let { g ->
+            resolver(g)?.let { return Emparejo(it, g.factor) }
+        }
         val consultas = Emparejado.consultas(busqueda, nombre)
-        return consultas.firstNotNullOfOrNull { q -> Emparejado.elegir(buscar(q, "").take(30), "$busqueda $nombre", kcal100) }
+        val a = consultas.firstNotNullOfOrNull { q -> Emparejado.elegir(buscar(q, "").take(30), "$busqueda $nombre", kcal100) }
             ?: consultas.firstNotNullOfOrNull { q -> Emparejado.elegir(buscar(q, null).take(30), "$busqueda $nombre", kcal100) }
+        return a?.let { Emparejo(it) }
+    }
+
+    /** Busca en datos de este móvil (nunca en internet) el alimento al que apunta una corrección de la comunidad. */
+    private suspend fun resolver(g: CorreccionGlobal): Alimento? = withContext(Dispatchers.IO) {
+        runCatching {
+            if (g.codigo != null) diario.productoPorCodigo(g.codigo) ?: catalogo.porCodigo(g.codigo) ?: diario.comunidadPorCodigo(g.codigo)
+            else catalogo.buscar(g.nombre, "", 50).firstOrNull { it.generico && normalizar(it.nombre) == normalizar(g.nombre) }
+        }.getOrNull()
     }
 
     /**

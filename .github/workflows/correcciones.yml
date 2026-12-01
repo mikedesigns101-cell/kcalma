@@ -1,0 +1,44 @@
+name: Correcciones de la cámara
+
+# Las apps dejan las correcciones de los usuarios (solo texto y gramos) como comentarios en la incidencia con la
+# etiqueta «correcciones». El robot recoge todos los pendientes, actualiza comunidad/correcciones.json y vacía el buzón.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+# De uno en uno. Si llegan varios a la vez no se pierde nada: cada pasada recoge todos los comentarios pendientes.
+concurrency:
+  group: correcciones
+  cancel-in-progress: false
+
+jobs:
+  correcciones:
+    # Se reconoce el buzón por su etiqueta, para no depender del número de la incidencia
+    if: contains(github.event.issue.labels.*.name, 'correcciones') && !github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recoger el buzón
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMERO: ${{ github.event.issue.number }}
+        # El texto de los comentarios no se mete nunca en la línea de órdenes: el robot lo pide a la API y lo lee como JSON
+        run: python3 comunidad/correcciones.py "$NUMERO"
+      - name: Guardar
+        run: |
+          git config user.name "kcalma-robot"
+          git config user.email "kcalma-robot@users.noreply.github.com"
+          # -A sobre comunidad: vale también cuando esta pasada no ha creado nada (el buzón ya estaba vacío)
+          git add -A comunidad
+          git diff --cached --quiet && exit 0
+          git commit -m "Correcciones de la cámara: cifras nuevas"
+          for intento in 1 2 3 4 5; do
+            git pull --rebase && git push && exit 0
+            sleep 4
+          done
+          exit 1

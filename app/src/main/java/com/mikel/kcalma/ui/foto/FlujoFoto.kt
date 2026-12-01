@@ -21,6 +21,9 @@ import com.mikel.kcalma.datos.Repositorio
 import com.mikel.kcalma.datos.Respuesta
 import com.mikel.kcalma.dominio.Alimento
 import com.mikel.kcalma.dominio.Cocinado
+import com.mikel.kcalma.dominio.ItemFinal
+import com.mikel.kcalma.dominio.Precision
+import com.mikel.kcalma.dominio.PropuestaIA
 import com.mikel.kcalma.dominio.ComidaDia
 import com.mikel.kcalma.dominio.Voz
 import com.mikel.kcalma.ui.diario.PantallaAnadir
@@ -39,6 +42,8 @@ data class ItemFoto(
     val busqueda: String = "",
     /** El alimento antes de cambiarlo por su versión cocinada; null si no se ha cambiado. */
     val original: Alimento? = null,
+    /** Lo que propuso la IA (null si el item no viene de la IA); sirve para saber qué corrige el usuario. */
+    val propuesta: PropuestaIA? = null,
 )
 
 /** Los alimentos más el aceite de cocinarlos, sumado por tipo de cocinado. Es lo que se apunta en el diario. */
@@ -88,7 +93,7 @@ fun FlujoFoto(
                 is Respuesta.Ok -> {
                     avance = 2
                     items.clear()
-                    r.valor.forEach { rec -> items += emparejar(rec, repo, siguienteId++) }
+                    r.valor.forEach { rec -> items += emparejar(rec, repo, siguienteId++, conFactor = true) }
                     Registro.anotar("Reconocidos: " + items.joinToString { "${it.alimento.nombre} ${it.gramos.toInt()} g${if (it.estimado) " (estimado)" else ""}" })
                     paso = Paso.RESULTADO
                 }
@@ -111,7 +116,7 @@ fun FlujoFoto(
             val ia = claves.gemini()?.let { Gemini.dictado(it, texto) }
             items.clear()
             var aviso: String? = null
-            if (ia is Respuesta.Ok && ia.valor.isNotEmpty()) ia.valor.forEach { rec -> items += emparejar(rec, repo, siguienteId++) }
+            if (ia is Respuesta.Ok && ia.valor.isNotEmpty()) ia.valor.forEach { rec -> items += emparejar(rec, repo, siguienteId++, conFactor = false) }
             else {
                 val sin = mutableListOf<String>()
                 Voz.separar(texto).forEach { p ->
@@ -193,7 +198,12 @@ fun FlujoFoto(
             onQuitar = { id -> items.removeAll { it.id == id } },
             onCambiar = { id -> editando = id; paso = Paso.BUSCAR },
             onAnadirOtro = { editando = null; paso = Paso.BUSCAR },
-            onConfirmar = { onAnadir(comida, items.toList().conAceite()) },
+            mejorarCamara = remember { repo.correcciones.activo },
+            onConfirmar = {
+                // Las correcciones van a la cola ya (es instantáneo); el envío lo hace la app, que sigue viva al cerrar esta pantalla
+                runCatching { repo.correcciones.encolar(Precision.cambios(items.map { ItemFinal(it.propuesta, it.original ?: it.alimento, it.gramos) })) }
+                onAnadir(comida, items.toList().conAceite())
+            },
         )
         Paso.BUSCAR -> {
             fun elegir(a: Alimento) {
@@ -231,16 +241,23 @@ fun FlujoFoto(
  * tiene unas calorías muy distintas de lo esperado (p. ej. «caldo de pollo» por «pollo»), se usa la
  * estimación de la IA marcada como estimada.
  */
-private suspend fun emparejar(r: Reconocido, repo: Repositorio, id: Int): ItemFoto {
-    val candidato = repo.emparejar(r.busqueda, r.nombre, r.kcal100)
-    val razonable = candidato != null
-    return if (candidato != null && razonable) {
-        ItemFoto(id, candidato, r.gramos, r.confianza, r.deLaNota, cocinado = Cocinado.paraAlimento(candidato.nombre, Cocinado.de(r.cocinado)), busqueda = r.busqueda)
+private suspend fun emparejar(r: Reconocido, repo: Repositorio, id: Int, conFactor: Boolean): ItemFoto {
+    val e = repo.emparejarCorregido(r.busqueda, r.nombre, r.kcal100)
+    val candidato = e?.alimento
+    return if (candidato != null) {
+        val g = Precision.gramosEstimados(r.unidades, candidato.racionValida, r.gramos, if (conFactor && !r.deLaNota) e.factor else null)
+        ItemFoto(
+            id, candidato, g, r.confianza, r.deLaNota, cocinado = Cocinado.paraAlimento(candidato.nombre, Cocinado.de(r.cocinado)), busqueda = r.busqueda,
+            propuesta = PropuestaIA(r.busqueda, r.nombre, r.gramos, Precision.clave(candidato), g, r.kcal100),
+        )
     } else {
         val estimado = Alimento(
             nombre = r.nombre, marca = "Estimado por IA",
             kcal = r.kcal100, proteinas = r.proteinas100, hidratos = r.hidratos100, grasas = r.grasas100,
         )
-        ItemFoto(id, estimado, r.gramos, r.confianza, r.deLaNota, estimado = true, busqueda = r.busqueda)
+        ItemFoto(
+            id, estimado, r.gramos, r.confianza, r.deLaNota, estimado = true, busqueda = r.busqueda,
+            propuesta = PropuestaIA(r.busqueda, r.nombre, r.gramos, Precision.clave(estimado), r.gramos, r.kcal100),
+        )
     }
 }
