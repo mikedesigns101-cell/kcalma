@@ -96,7 +96,7 @@ class Correcciones(contexto: Context) {
          * Incidencia fija «Buzón de correcciones de la cámara (no cerrar)», con la etiqueta «correcciones».
          * Mientras valga 0 no se envía nada.
          */
-        const val INCIDENCIA_CORRECCIONES = 0 // TODO directora: crear incidencia
+        const val INCIDENCIA_CORRECCIONES = 17
         private const val ARCHIVO = "https://raw.githubusercontent.com/${Actualizador.REPOSITORIO}/main/comunidad/correcciones.json"
         private const val CADA_MS = 6 * 3600_000L
         private const val ESPERA_ENVIO_MS = 10 * 60_000L
