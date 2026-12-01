@@ -33,6 +33,16 @@ class Repositorio(contexto: Context) {
             ?: consultas.firstNotNullOfOrNull { q -> Emparejado.elegir(buscar(q, null).take(30), "$busqueda $nombre", kcal100) }
     }
 
+    /**
+     * El alimento a apuntar si [original] se hace con [cocinado]: su versión ya cocinada de la base
+     * («Pollo, pechuga, plancha») si la hay; si no, [original], al que se suma el aceite.
+     */
+    suspend fun cocinar(original: Alimento, cocinado: com.mikel.kcalma.dominio.Cocinado): Alimento = withContext(Dispatchers.IO) {
+        val primera = com.mikel.kcalma.dominio.normalizar(original.nombre).substringBefore(' ')
+        val genericos = if (original.generico && primera.isNotEmpty()) runCatching { catalogo.buscar(primera, "", 80) }.getOrDefault(emptyList()) else emptyList()
+        com.mikel.kcalma.dominio.Cocinado.aplicar(original, cocinado, genericos)
+    }
+
     /** Orden: productos ya guardados, catálogo y, si no está, Open Food Facts (se guarda en el móvil). */
     suspend fun porCodigo(codigo: String): Busqueda = withContext(Dispatchers.IO) {
         diario.productoPorCodigo(codigo)?.let { return@withContext Busqueda.Encontrado(it) }

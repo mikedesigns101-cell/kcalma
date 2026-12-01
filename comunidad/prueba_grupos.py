@@ -33,7 +33,7 @@ assert datos[G]["2026-11"]["0a1b2c3d"]["d"] == "WFla" * 20 and len(datos[G]["202
 
 # Lo que no vale se ignora sin romper nada
 malos = [com(bueno(), assoc="NONE"), com(bueno(g="XYZ")), com(bueno(m="1234")), com(bueno(mes="2025-01")), com(bueno(d="corto")),
-         com(bueno(d="<script>" * 10)), com("hola"), com("```json\n[1]\n```"), com(bueno(g=None)), com(bueno(d="A" * 5000))]
+         com(bueno(d="<script>" * 10)), com("hola"), com("```json\n[1]\n```"), com(bueno(g=None)), com(bueno(d="A" * (grupos.MAX_CIFRADO + 1)))]
 antes = json.dumps(datos, sort_keys=True)
 assert grupos.procesar(malos, datos, HOY) == set() and json.dumps(datos, sort_keys=True) == antes
 

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.mikel.kcalma.dominio.Alimento
+import androidx.compose.runtime.LaunchedEffect
 import com.mikel.kcalma.dominio.ComidaDia
 import com.mikel.kcalma.dominio.Entrada
 import com.mikel.kcalma.dominio.Nutrientes
@@ -64,23 +65,31 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun FichaAlimento(
-    alimento: Alimento,
+    elegido: Alimento,
     comida: ComidaDia,
     restante: Nutrientes,
     inicial: Entrada?,
     onAtras: () -> Unit,
-    onGuardar: (gramos: Double, unidad: Unidad, cantidad: Double, cocinado: Cocinado) -> Unit,
+    /** [alimento] es el que se apunta: el elegido o su versión ya cocinada. */
+    onGuardar: (gramos: Double, unidad: Unidad, cantidad: Double, cocinado: Cocinado, alimento: Alimento) -> Unit,
     /** Al editar o al elegir un ingrediente no se pregunta cómo está cocinado. */
     conCocinado: Boolean = true,
     /** Solo para alimentos de la comunidad: avisar de que está mal (recibe el motivo). */
     onDenunciar: ((String) -> Unit)? = null,
     /** Cantidad con la que empezar al añadir (la última vez o lo dictado) y su explicación. */
     sugerida: Pair<String, Entrada>? = null,
+    /** Busca la versión ya cocinada de un alimento («Pollo, pechuga, plancha»); null = no se cambia. */
+    cocinar: (suspend (Alimento, Cocinado) -> Alimento)? = null,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
+    var cocinado by remember(elegido) { mutableStateOf(Cocinado.delNombre(elegido.nombre) ?: Cocinado.TAL_CUAL) }
+    // Al cambiar el cocinado se usa la versión ya hecha así de la base, si la hay
+    var alimento by remember(elegido) { mutableStateOf(elegido) }
+    LaunchedEffect(elegido, cocinado) {
+        if (cocinar != null && conCocinado && inicial == null) alimento = runCatching { cocinar(elegido, cocinado) }.getOrDefault(elegido)
+    }
     val factorCocido = remember(alimento) { Coccion.factor(alimento) }
-    var cocinado by remember(alimento) { mutableStateOf(Cocinado.TAL_CUAL) }
     val unidades = buildList {
         if (alimento.racionValida != null) add(Unidad.RACION)
         add(Unidad.GRAMOS)
@@ -97,6 +106,13 @@ fun FichaAlimento(
     var unidad by rememberSaveable { mutableStateOf(inicio?.unidad ?: unidades.first()) }
     var texto by rememberSaveable {
         mutableStateOf(inicio?.let { decimal(if (it.unidad == Unidad.GRAMOS) it.gramos else it.cantidad) } ?: if (unidad == Unidad.GRAMOS) "100" else "1")
+    }
+    // Si la versión cocinada no tiene la unidad elegida (ración, envase…), se pasa a gramos
+    LaunchedEffect(alimento) {
+        if (unidad !in unidades) {
+            val g = (texto.replace(',', '.').toDoubleOrNull() ?: 0.0) * base(unidad)
+            unidad = Unidad.GRAMOS; texto = decimal(g.roundToInt().toDouble())
+        }
     }
     val cantidad = texto.replace(',', '.').toDoubleOrNull() ?: 0.0
     val gramos = cantidad * base(unidad)
@@ -174,7 +190,11 @@ fun FichaAlimento(
             if (conCocinado && inicial == null) {
                 Text("COCINADO", style = t.etiqueta, color = c.texto3, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                 ChipsCocinado(cocinado, { cocinado = it })
-                val aceite = cocinado.aceite(gramos)
+                val aceite = Cocinado.aceitePara(cocinado, alimento, gramos)
+                if (alimento != elegido) Text(
+                    "Se apunta «${alimento.nombre}», que ya está hecho así (${alimento.kcal.roundToInt()} kcal por 100 g).",
+                    style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 6.dp),
+                )
                 if (aceite > 0) Text(
                     "Se añadirán aparte ${decimal(aceite)} g de aceite (${(aceite * Cocinado.ACEITE.kcal / 100).roundToInt()} kcal). Podrás quitarlo o cambiarlo en la comida.",
                     style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 6.dp),
@@ -251,7 +271,7 @@ fun FichaAlimento(
         }
         BotonPrincipal(
             if (inicial != null) "Guardar cambios" else "Añadir a ${comida.nombre}",
-            onClick = { onGuardar(gramos, unidad, cantidad, cocinado) },
+            onClick = { onGuardar(gramos, unidad, cantidad, cocinado, alimento) },
             activo = gramos > 0,
             modifier = Modifier.padding(bottom = 12.dp),
         )

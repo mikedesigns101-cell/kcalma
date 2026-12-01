@@ -22,6 +22,8 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CARPETA = os.path.join(AQUI, "grupos")
 MAX_MIEMBROS = 30
+# Con las comidas compartidas de 7 días (desde la 0.9.2) el cifrado ronda los 13 000 caracteres
+MAX_CIFRADO = 16000
 MAX_GRUPOS = 500
 
 
@@ -47,7 +49,7 @@ def valido(d, hoy):
         isinstance(d.get("g"), str) and re.fullmatch(r"[0-9a-f]{16}", d["g"]) is not None
         and isinstance(d.get("m"), str) and re.fullmatch(r"[0-9a-f]{8}", d["m"]) is not None
         and d.get("mes") in meses_validos(hoy)
-        and isinstance(d.get("d"), str) and 40 <= len(d["d"]) <= 800 and re.fullmatch(r"[A-Za-z0-9+/=]+", d["d"]) is not None
+        and isinstance(d.get("d"), str) and 40 <= len(d["d"]) <= MAX_CIFRADO and re.fullmatch(r"[A-Za-z0-9+/=]+", d["d"]) is not None
     )
 
 

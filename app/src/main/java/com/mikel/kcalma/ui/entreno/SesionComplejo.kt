@@ -47,22 +47,28 @@ import com.mikel.kcalma.ui.theme.KcalmaTheme
 private fun mmss(ms: Long): String = (ms.coerceAtLeast(0) / 1000).let { "%d:%02d".format(it / 60, it % 60) }
 
 /**
- * Complex: todos los ejercicios seguidos sin soltar el peso son una ronda. Se ven todos a la vez, un toque
- * apunta la ronda entera y empieza el descanso; al acabar el descanso arranca sola la siguiente.
+ * Complex: todos los ejercicios seguidos sin soltar el peso son una ronda. Se ven todos a la vez y cada uno se
+ * marca al acabarlo; con el último empieza el descanso, y al acabar el descanso arranca sola la siguiente.
  */
 @Composable
 internal fun SesionComplejo(
     sesion: Sesion, rutina: Rutina, sesiones: List<Sesion>, ajustes: AjustesEntreno, reloj: Long,
     onSerie: (Serie) -> Unit, onFicha: (Ejercicio) -> Unit, avisar: () -> Unit, onTerminar: () -> Unit,
+    /** Cambia las rondas de la rutina (se guarda para la próxima vez). */
+    onRondas: (Int) -> Unit = {},
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     val bloques = rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null }
     if (bloques.isEmpty()) return
     val ejercicios = bloques.map { Ejercicios.porId(it.ejercicio)!! }
-    val hechas = sesion.series.filter { it.hecha }.map { it.orden }.distinct().size
+    // Una ronda está hecha cuando están marcados todos sus ejercicios; cada uno se marca con su propio toque
+    val idsRonda = bloques.map { it.ejercicio }.toSet()
+    val marcadasPorRonda = sesion.series.filter { it.hecha }.groupBy { it.orden }.mapValues { (_, l) -> l.map { it.ejercicio }.toSet() }
+    val hechas = marcadasPorRonda.count { (_, ids) -> ids.containsAll(idsRonda) }
     val total = rutina.rondas.coerceAtLeast(1)
     val acabado = hechas >= total
+    val marcadas = marcadasPorRonda[hechas].orEmpty()
     // Un solo peso para todo el complex: el ya usado en esta sesión o el que propone la progresión del primer ejercicio con peso
     val conPeso = ejercicios.firstOrNull { it.conPeso }
     var kg by rememberSaveable(sesion.id) {
@@ -82,9 +88,23 @@ internal fun SesionComplejo(
     LaunchedEffect(descansando, reloj >= finDescanso) {
         if (descansando && reloj >= finDescanso) { inicioRonda = finDescanso; finDescanso = 0; avisar() }
     }
-    fun apuntar(ronda: Int, hecha: Boolean) = bloques.forEachIndexed { i, b ->
-        onSerie(Serie(b.ejercicio, ronda, if (ejercicios[i].conPeso) kg else 0.0, b.repsMin, hecha))
+    fun serie(i: Int, ronda: Int, hecha: Boolean) = bloques[i].let { b -> onSerie(Serie(b.ejercicio, ronda, if (ejercicios[i].conPeso) kg else 0.0, b.repsMin, hecha)) }
+    fun apuntar(ronda: Int, hecha: Boolean) = bloques.indices.forEach { serie(it, ronda, hecha) }
+    /** Cierra la ronda en curso: guarda su tiempo y empieza el descanso si quedan más. */
+    fun cerrarRonda() {
+        val ahora = System.currentTimeMillis()
+        tiempos = tiempos + (ahora - inicioRonda)
+        if (hechas + 1 < total && rutina.pausa > 0) finDescanso = ahora + rutina.pausa * 1000L else inicioRonda = ahora
     }
+    fun marcar(i: Int) {
+        if (acabado) return
+        if (descansando) { inicioRonda = System.currentTimeMillis(); finDescanso = 0 }
+        val ya = bloques[i].ejercicio in marcadas
+        serie(i, hechas, !ya)
+        if (!ya && (marcadas + bloques[i].ejercicio).containsAll(idsRonda)) cerrarRonda()
+    }
+    // El siguiente ejercicio por hacer en la ronda, para resaltarlo
+    val siguiente = bloques.indexOfFirst { it.ejercicio !in marcadas }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = MARGEN, end = MARGEN, bottom = 130.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -95,9 +115,19 @@ internal fun SesionComplejo(
                 )
             }
             item {
-                Row(Modifier.padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Quitar o añadir rondas sobre la marcha; se guarda en la rutina para el próximo día
+                    if (total > maxOf(1, hechas + if (acabado) 0 else 1)) Text(
+                        "−", style = t.numero, color = c.texto2,
+                        modifier = Modifier.clip(CircleShape).clickable { onRondas(total - 1) }.padding(horizontal = 10.dp, vertical = 2.dp),
+                    )
                     for (k in 0 until total.coerceAtMost(30)) Box(
                         Modifier.size(10.dp).clip(CircleShape).background(if (k < hechas) c.acento else if (k == hechas && !descansando) c.acento.copy(alpha = .45f) else c.texto.copy(alpha = .12f))
+                    )
+                    if (total < 30) Text(
+                        "+ 1 ronda", style = t.pequeno, color = c.acento,
+                        modifier = Modifier.padding(start = 4.dp).clip(RoundedCornerShape(10.dp)).vidrio(RoundedCornerShape(10.dp), resaltado = true)
+                            .clickable { onRondas(total + 1) }.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
             }
@@ -130,16 +160,28 @@ internal fun SesionComplejo(
             }
             itemsIndexed(bloques) { i, b ->
                 val ej = ejercicios[i]
+                val hecho = acabado || b.ejercicio in marcadas
                 Row(
-                    Modifier.padding(top = 8.dp).fillMaxWidth().vidrio(RoundedCornerShape(18.dp)).clickable { onFicha(ej) }.padding(10.dp),
+                    Modifier.padding(top = 8.dp).fillMaxWidth().vidrio(RoundedCornerShape(18.dp), resaltado = i == siguiente && !acabado && !descansando)
+                        .clickable(enabled = !acabado) { marcar(i) }.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(24.dp).clip(CircleShape).background(c.texto.copy(alpha = .08f)), contentAlignment = Alignment.Center) {
-                        Text("${i + 1}", style = t.pequeno, color = c.texto2)
+                    // El dibujo abre la ficha con la técnica
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable { onFicha(ej) }) {
+                        FiguraEjercicio(ej, Modifier.size(52.dp))
+                        Text(
+                            "?", style = t.diminuto, color = c.texto2,
+                            modifier = Modifier.align(Alignment.BottomEnd).clip(CircleShape).background(c.fondo4).padding(horizontal = 5.dp),
+                        )
                     }
-                    FiguraEjercicio(ej, Modifier.padding(start = 8.dp).size(44.dp))
-                    Text(ej.nombre, style = t.tituloTarjeta, color = c.texto, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
-                    Text("${b.repsMin} reps${if (ej.porLado) "\npor lado" else ""}", style = t.numero, color = c.texto, textAlign = TextAlign.End)
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text(ej.nombre, style = t.tituloTarjeta, color = if (hecho) c.texto3 else c.texto)
+                        Text("${b.repsMin} reps${if (ej.porLado) " por lado" else ""}", style = t.pequeno, color = c.texto2)
+                    }
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(if (hecho) c.acento else c.texto.copy(alpha = .08f)),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(if (hecho) "✓" else "${i + 1}", style = t.tituloTarjeta, color = if (hecho) c.sobreAcento else c.texto2) }
                 }
             }
             if (tiempos.isNotEmpty()) item {
@@ -153,15 +195,15 @@ internal fun SesionComplejo(
                 }
             }
             item {
-                if (hechas > 0 && !acabado) Text(
+                if (hechas > 0 && !acabado && marcadas.isEmpty()) Text(
                     "Quitar la última ronda", style = t.pequeno, color = c.texto3,
                     modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(8.dp)).clickable {
                         apuntar(hechas - 1, false); tiempos = tiempos.dropLast(1); finDescanso = 0; inicioRonda = System.currentTimeMillis()
                     }.padding(6.dp),
                 )
                 Text(
-                    "Un toque por ronda. Toca un ejercicio para ver su técnica.", style = t.pequeno, color = c.texto3, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 6.dp),
+                    "Toca cada ejercicio al acabarlo; con el último empieza el descanso. Toca el dibujo para ver la técnica.",
+                    style = t.pequeno, color = c.texto3, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
@@ -170,13 +212,8 @@ internal fun SesionComplejo(
                 acabado -> BotonPrincipal("Guardar entreno", onTerminar)
                 descansando -> BotonPrincipal("Saltar el descanso", { inicioRonda = System.currentTimeMillis(); finDescanso = 0 })
                 else -> BotonPrincipal(
-                    if (hechas + 1 >= total) "Última ronda hecha" else if (rutina.pausa > 0) "Ronda hecha · descansar ${mmss(rutina.pausa * 1000L)}" else "Ronda hecha",
-                    {
-                        val ahora = System.currentTimeMillis()
-                        apuntar(hechas, true)
-                        tiempos = tiempos + (ahora - inicioRonda)
-                        if (hechas + 1 < total && rutina.pausa > 0) finDescanso = ahora + rutina.pausa * 1000L else inicioRonda = ahora
-                    },
+                    if (hechas + 1 >= total) "Última ronda entera hecha" else if (rutina.pausa > 0) "Ronda entera hecha · descansar ${mmss(rutina.pausa * 1000L)}" else "Ronda entera hecha",
+                    { apuntar(hechas, true); cerrarRonda() },
                 )
             }
         }

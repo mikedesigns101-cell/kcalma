@@ -122,6 +122,8 @@ fun PantallaSesion(
     onDescartar: () -> Unit,
     onSalir: () -> Unit,
     onFicha: (Ejercicio) -> Unit,
+    /** Solo en los complex: cambiar las rondas de la rutina. */
+    onRondas: (Int) -> Unit = {},
 ) {
     var preguntar by remember { mutableStateOf(false) }
     BackHandler { preguntar = true }
@@ -139,7 +141,7 @@ fun PantallaSesion(
         if (rutina.formato == Formato.SERIES) SesionSeries(sesion, rutina, sesiones, ajustes, reloj, onSerie, onFicha) { preguntar = true }
         else if (rutina.formato == Formato.COMPLEJO) {
             val contexto = LocalContext.current
-            SesionComplejo(sesion, rutina, sesiones, ajustes, reloj, onSerie, onFicha, { avisar(contexto, true) }) { preguntar = true }
+            SesionComplejo(sesion, rutina, sesiones, ajustes, reloj, onSerie, onFicha, { avisar(contexto, true) }, { preguntar = true }, onRondas)
         }
         else if (rutina.formato == Formato.INTERVALOS) SesionIntervalos(sesion, rutina, sesiones, ajustes, reloj, onSerie) { preguntar = true }
         else SesionTiempo(sesion, rutina, sesiones, ajustes, reloj, onSerie) { preguntar = true }

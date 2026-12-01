@@ -37,11 +37,13 @@ data class ItemFoto(
     val cocinado: Cocinado = Cocinado.TAL_CUAL,
     /** Lo que buscó la IA para este alimento; sirve para recordar la corrección del usuario. */
     val busqueda: String = "",
+    /** El alimento antes de cambiarlo por su versión cocinada; null si no se ha cambiado. */
+    val original: Alimento? = null,
 )
 
 /** Los alimentos más el aceite de cocinarlos, sumado por tipo de cocinado. Es lo que se apunta en el diario. */
 fun List<ItemFoto>.conAceite(): List<ItemFoto> = this + filter { it.gramos > 0 }.groupBy { it.cocinado }
-    .mapNotNull { (coc, l) -> l.sumOf { coc.aceite(it.gramos) }.takeIf { it > 0 }?.let { ItemFoto(-1 - coc.ordinal, coc.alimentoAceite(), it, "alta") } }
+    .mapNotNull { (coc, l) -> l.sumOf { Cocinado.aceitePara(coc, it.alimento, it.gramos) }.takeIf { it > 0 }?.let { ItemFoto(-1 - coc.ordinal, coc.alimentoAceite(), it, "alta") } }
 
 private enum class Paso { CLAVE, CAMARA, DICTAR, ANALIZANDO, RESULTADO, BUSCAR }
 
@@ -176,7 +178,18 @@ fun FlujoFoto(
             onPreciso = if (!dictar && !preciso && foto != null) ({ foto?.let { analizar(prepararFoto(it).second, conPrecision = true) } }) else null,
             aviso = error.takeIf { dictar },
             onGramos = { id, g -> items.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { items[it] = items[it].copy(gramos = g) } },
-            onCocinado = { id, coc -> items.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { items[it] = items[it].copy(cocinado = coc) } },
+            onCocinado = { id, coc ->
+                items.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { i ->
+                    items[i] = items[i].copy(cocinado = coc)
+                    // Si la base tiene ese alimento ya hecho así, se cambia por él (sus datos ya cuentan el cocinado)
+                    val original = items[i].original ?: items[i].alimento
+                    alcance.launch {
+                        val nuevo = repo.cocinar(original, coc)
+                        val j = items.indexOfFirst { it.id == id }
+                        if (j >= 0 && items[j].cocinado == coc) items[j] = items[j].copy(alimento = nuevo, original = original.takeIf { nuevo != it })
+                    }
+                }
+            },
             onQuitar = { id -> items.removeAll { it.id == id } },
             onCambiar = { id -> editando = id; paso = Paso.BUSCAR },
             onAnadirOtro = { editando = null; paso = Paso.BUSCAR },
@@ -188,7 +201,7 @@ fun FlujoFoto(
                 if (i >= 0) {
                     // Se recuerda la corrección: la próxima vez que la IA diga lo mismo, sale este alimento
                     items[i].busqueda.takeIf { it.isNotBlank() }?.let { b -> alcance.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { repo.diario.guardarPreferido(b, a) } } }
-                    items[i] = items[i].copy(alimento = a, confianza = "alta", estimado = false)
+                    items[i] = items[i].copy(alimento = a, confianza = "alta", estimado = false, original = null, cocinado = Cocinado.delNombre(a.nombre) ?: items[i].cocinado)
                 }
                 else items += ItemFoto(siguienteId++, a, a.gramosRapidos, "alta")
                 paso = Paso.RESULTADO

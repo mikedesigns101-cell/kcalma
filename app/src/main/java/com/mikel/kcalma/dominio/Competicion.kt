@@ -21,10 +21,31 @@ object Competicion {
         val kgPerdidos: Double? = null, val kcalHoy: Int? = null, val objetivoHoy: Int? = null,
         /** Cuándo se calcularon las cifras del detalle (milisegundos). */
         val momento: Long? = null,
+        /** Lo comido los últimos días; null si esa persona no comparte sus comidas. */
+        val dias: List<DiaComido>? = null,
     ) {
         /** Con pocos días apuntados la media no dice nada: no puntúa en esa lista. */
         val puntuaCercania get() = diasApuntados >= DIAS_MINIMOS
     }
+
+    /** Un alimento apuntado: [comida] es el orden de ComidaDia. */
+    data class Comido(val comida: Int, val nombre: String, val gramos: Int, val kcal: Int)
+
+    /** Un día de comidas compartido con el grupo. */
+    data class DiaComido(val fecha: String, val kcal: Int, val comidos: List<Comido>)
+
+    const val DIAS_COMIDAS = 7
+    const val MAX_COMIDOS_DIA = 25
+
+    /** Los últimos [DIAS_COMIDAS] días con algo apuntado, del más reciente al más antiguo. Sin cantidades raras ni nombres largos. */
+    fun ultimosDias(entradas: Map<String, List<Entrada>>, hoy: LocalDate): List<DiaComido> =
+        (0 until DIAS_COMIDAS).map { hoy.minusDays(it.toLong()).toString() }.mapNotNull { f ->
+            val l = entradas[f].orEmpty().filter { it.gramos > 0 }.sortedBy { it.comida.ordinal }
+            if (l.isEmpty()) null else DiaComido(
+                f, l.sumOf { it.nutrientes.kcal }.roundToInt(),
+                l.take(MAX_COMIDOS_DIA).map { Comido(it.comida.ordinal, it.alimento.nombre.trim().take(36), it.gramos.roundToInt(), it.nutrientes.kcal.roundToInt()) },
+            )
+        }
 
     enum class Lista(val titulo: String) { CERCANIA("Cerca del límite"), ENTRENOS("Entrenos"), RACHA("Racha de días"), PASOS("Pasos") }
 

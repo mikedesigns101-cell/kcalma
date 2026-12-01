@@ -80,6 +80,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.time.LocalTime
 import androidx.health.connect.client.PermissionController
@@ -199,6 +200,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     var marcasGrupo by remember { mutableStateOf<Map<String, List<Competicion.Marca>>>(emptyMap()) }
     var cargandoAmigos by remember { mutableStateOf(false) }
     var compartirDetalle by remember { mutableStateOf(amigos.compartirDetalle) }
+    var compartirComidas by remember { mutableStateOf(amigos.compartirComidas) }
     val pedirSalud = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { concedidos ->
         if (concedidos.containsAll(salud.permisos)) { estadoSalud = Salud.Estado.CONECTADO; aviso("Pasos conectados") }
     }
@@ -360,10 +362,20 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 sesionesE.filter { it.terminada }.map { Entrenador.fecha(it.inicio) }, pasos,
             )
             // El detalle (kilos perdidos y calorías de hoy) solo sale si no se ha apagado en Amigos
-            val mia = if (!amigos.compartirDetalle) base else base.copy(
+            val mia = (if (!amigos.compartirDetalle) base else base.copy(
                 kgPerdidos = Competicion.kgPerdidos(pesos), kcalHoy = (dias[dia.toString()]?.kcal ?: 0.0).toInt(),
                 objetivoHoy = plan.kcal + ejercicio, momento = System.currentTimeMillis(),
             )
+            ).let { m ->
+                    // Lo comido los últimos días solo si se ha encendido en Amigos
+                    if (!amigos.compartirComidas) m else m.copy(dias = withContext(Dispatchers.IO) {
+                        Competicion.ultimosDias(
+                            (0 until Competicion.DIAS_COMIDAS).map { dia.minusDays(it.toLong()).toString() }
+                                .associateWith { f -> repo.diario.entradasDe(f).first() },
+                            dia,
+                        )
+                    })
+                }
             miMarca = mia
             val publicado = amigos.publicar(mia, forzar)
             marcasGrupo = amigos.descargar(forzar)
@@ -438,13 +450,13 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     LaunchedEffect(pila.size) { if (pila.none { it is Destino.Dia }) diaPasado = null }
     BackHandler(enabled = pila.isEmpty() && pestana != Pestana.HOY) { pestana = Pestana.HOY }
 
-    fun guardar(d: Destino.Ficha, gramos: Double, unidad: Unidad, cantidad: Double, cocinado: Cocinado) {
+    fun guardar(d: Destino.Ficha, gramos: Double, unidad: Unidad, cantidad: Double, cocinado: Cocinado, alimento: Alimento = d.alimento) {
         alcance.launch(Dispatchers.IO) {
             if (d.entrada != null) repo.diario.actualizar(d.entrada.id, gramos, unidad, cantidad)
             else {
-                repo.diario.anadir(fecha, d.comida, d.alimento, gramos, unidad, cantidad)
-                // El aceite de cocinarlo va aparte, para poder quitarlo o corregirlo
-                cocinado.aceite(gramos).takeIf { it > 0 }?.let { g -> repo.diario.anadir(fecha, d.comida, cocinado.alimentoAceite(), g, Unidad.GRAMOS, g) }
+                repo.diario.anadir(fecha, d.comida, alimento, gramos, unidad, cantidad)
+                // El aceite de cocinarlo va aparte, para poder quitarlo o corregirlo (no si ya viene cocinado)
+                Cocinado.aceitePara(cocinado, alimento, gramos).takeIf { it > 0 }?.let { g -> repo.diario.anadir(fecha, d.comida, cocinado.alimentoAceite(), g, Unidad.GRAMOS, g) }
             }
         }
         // Vuelve a la comida para ver el resultado
@@ -720,6 +732,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 puedePublicar = com.mikel.kcalma.datos.GitHub.hayToken,
                 compartirDetalle = compartirDetalle,
                 onCompartirDetalle = { amigos.compartirDetalle = it; compartirDetalle = it; refrescarAmigos(forzar = true) },
+                compartirComidas = compartirComidas,
+                onCompartirComidas = { amigos.compartirComidas = it; compartirComidas = it; refrescarAmigos(forzar = true) },
                 onCrear = { apodo -> grupo = amigos.crear(apodo); miMarca = null; marcasGrupo = emptyMap() },
                 onUnirse = { codigo, apodo -> amigos.unirse(codigo, apodo).also { if (it) { grupo = amigos.codigo; miMarca = null; marcasGrupo = emptyMap() } } },
                 onActualizar = { refrescarAmigos(forzar = true) },
@@ -772,6 +786,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 onDescartar = { enBd { entrenos.descartar(s.id) }; pila.remove(d) },
                 onSalir = { pila.remove(d) },
                 onFicha = { pila.add(Destino.Ejercicio(it.id)) },
+                onRondas = { n -> enBd { entrenos.guardarRutina(r.copy(rondas = n)) } },
             )
         }
         is Destino.Comida -> PantallaComida(
@@ -841,13 +856,14 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             ),
         )
         is Destino.Ficha -> FichaAlimento(
-            alimento = d.alimento,
+            elegido = d.alimento,
             comida = d.comida,
             // Al editar, lo que ya estaba apuntado no cuenta como comido
             restante = if (d.entrada != null) restante + d.entrada.nutrientes else restante,
             inicial = d.entrada,
             onAtras = { pila.removeAt(pila.lastIndex) },
-            onGuardar = { g, u, c, coc -> if (d.paraPlato) anadirIngrediente(d.alimento, g) else guardar(d, g, u, c, coc) },
+            onGuardar = { g, u, c, coc, a -> if (d.paraPlato) anadirIngrediente(d.alimento, g) else guardar(d, g, u, c, coc, a) },
+            cocinar = { a, coc -> repo.cocinar(a, coc) },
             conCocinado = !d.paraPlato,
             onDenunciar = if (d.alimento.supermercado == com.mikel.kcalma.dominio.Compartidos.ORIGEN) ({ motivo ->
                 alcance.launch {

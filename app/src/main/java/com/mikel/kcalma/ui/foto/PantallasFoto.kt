@@ -460,7 +460,7 @@ fun PantallaResultado(
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     // El total cuenta también el aceite de cocinar
-    val total = items.fold(Nutrientes()) { s, i -> s + i.alimento.nutrientes(i.gramos) + Cocinado.ACEITE.nutrientes(i.cocinado.aceite(i.gramos)) }
+    val total = items.fold(Nutrientes()) { s, i -> s + i.alimento.nutrientes(i.gramos) + Cocinado.ACEITE.nutrientes(Cocinado.aceitePara(i.cocinado, i.alimento, i.gramos)) }
 
     Column(Modifier.fillMaxSize().fondoKcalma().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
         BarraSuperior("‹", onAtras, "Tu plato") { SelectorComida(comida, onComida) }
@@ -524,7 +524,7 @@ private fun TarjetaItem(item: ItemFoto, onGramos: (Double) -> Unit, onCocinado: 
     val t = KcalmaTheme.tipo
     val a = item.alimento
     val n = a.nutrientes(item.gramos)
-    val aceite = item.cocinado.aceite(item.gramos)
+    val aceite = Cocinado.aceitePara(item.cocinado, a, item.gramos)
     // Rango fijo por alimento para que el deslizador no salte mientras se mueve; crece si se escribe más
     val base = remember(item.id, a) { (max(item.gramos * 2.5, 100.0) / 10).roundToInt() * 10f }
     val maximo = max(base, (kotlin.math.ceil(item.gramos / 50) * 50).toFloat())
@@ -545,7 +545,8 @@ private fun TarjetaItem(item: ItemFoto, onGramos: (Double) -> Unit, onCocinado: 
                     ChipConfianza(item)
                 }
             }
-            Text("${n.kcalInt}", style = t.tituloTarjeta, color = c.texto)
+            // Con el aceite del cocinado, para que la cifra cambie al elegir cómo está hecho
+            Text("${(n.kcal + aceite * Cocinado.ACEITE.kcal / 100).roundToInt()}", style = t.tituloTarjeta, color = c.texto)
             Spacer(Modifier.width(8.dp))
             Text("✕", style = t.cuerpo, color = c.texto3, modifier = Modifier.clip(CircleShape).clickable(onClick = onQuitar).padding(6.dp))
         }
@@ -583,7 +584,10 @@ private fun TarjetaItem(item: ItemFoto, onGramos: (Double) -> Unit, onCocinado: 
         }
         ChipsCocinado(item.cocinado, onCocinado, Modifier.padding(top = 4.dp))
         if (aceite > 0) Text(
-            "+ ${decimal(aceite)} g de aceite · ${(aceite * Cocinado.ACEITE.kcal / 100).roundToInt()} kcal, que se apuntan aparte",
+            "Incluye ${decimal(aceite)} g de aceite (${(aceite * Cocinado.ACEITE.kcal / 100).roundToInt()} kcal), que se apuntan aparte",
+            style = t.diminuto, color = c.texto3, modifier = Modifier.padding(top = 5.dp),
+        ) else if (item.original != null) Text(
+            "Cambiado por su versión ya cocinada (antes: ${item.original.nombre})",
             style = t.diminuto, color = c.texto3, modifier = Modifier.padding(top = 5.dp),
         )
     }

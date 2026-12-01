@@ -22,6 +22,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +66,8 @@ fun PantallaAmigos(
     puedePublicar: Boolean,
     /** Si comparto mis kilos perdidos y mis calorías de hoy. */
     compartirDetalle: Boolean,
+    compartirComidas: Boolean,
+    onCompartirComidas: (Boolean) -> Unit,
     onCompartirDetalle: (Boolean) -> Unit,
     onCrear: (apodo: String) -> Unit,
     onUnirse: (codigo: String, apodo: String) -> Boolean,
@@ -126,9 +130,22 @@ fun PantallaAmigos(
                 ) {
                     Column(Modifier.weight(1f).padding(end = 10.dp)) {
                         Text("Compartir mi detalle", style = t.tituloTarjeta, color = c.texto)
-                        Text("Los kilos que has perdido desde que empezaste y las calorías que llevas hoy. Nunca tu peso ni lo que comes.", style = t.pequeno, color = c.texto2)
+                        Text("Los kilos que has perdido desde que empezaste y las calorías que llevas hoy. Nunca tu peso.", style = t.pequeno, color = c.texto2)
                     }
                     Text(if (compartirDetalle) "Activado" else "Apagado", style = t.tituloTarjeta, color = if (compartirDetalle) c.verde else c.texto3)
+                }
+            }
+            item {
+                Row(
+                    Modifier.padding(bottom = 8.dp).fillMaxWidth().vidrio(RoundedCornerShape(18.dp), resaltado = compartirComidas)
+                        .clickable { onCompartirComidas(!compartirComidas) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text("Compartir mis comidas", style = t.tituloTarjeta, color = c.texto)
+                        Text("Lo que has comido los últimos 7 días, por comidas y con sus calorías. Solo lo ve tu grupo.", style = t.pequeno, color = c.texto2)
+                    }
+                    Text(if (compartirComidas) "Activado" else "Apagado", style = t.tituloTarjeta, color = if (compartirComidas) c.verde else c.texto3)
                 }
             }
             item {
@@ -260,7 +277,7 @@ private fun HojaAmigo(m: Marca, soyYo: Boolean, onCerrar: () -> Unit) {
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.hoja,
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(m.apodo + if (soyYo) " (tú)" else "", style = t.tituloPaso, color = c.texto, modifier = Modifier.padding(bottom = 10.dp))
             val kg = m.kgPerdidos
             val kcal = m.kcalHoy
@@ -310,6 +327,50 @@ private fun HojaAmigo(m: Marca, soyYo: Boolean, onCerrar: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(nombre, style = t.pequeno, color = c.texto2)
                         Text(valor, style = t.pequeno, color = c.texto)
+                    }
+                }
+            }
+            m.dias?.let { dias -> ComidasAmigo(dias) } ?: if (!soyYo) Text(
+                "${m.apodo} no comparte sus comidas.", style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 4.dp, start = 2.dp),
+            ) else Unit
+        }
+    }
+}
+
+/** Lo comido los últimos días: un día por fila, se abre para ver cada comida. */
+@Composable
+private fun ComidasAmigo(dias: List<Competicion.DiaComido>) {
+    val c = KcalmaTheme.colores
+    val t = KcalmaTheme.tipo
+    var abierto by remember(dias) { mutableStateOf(dias.firstOrNull()?.fecha) }
+    Tarjeta("Lo que ha comido") {
+        if (dias.isEmpty()) Text("Nada apuntado estos días.", style = t.pequeno, color = c.texto2, modifier = Modifier.padding(top = 4.dp))
+        dias.forEach { d ->
+            val fecha = runCatching { java.time.LocalDate.parse(d.fecha) }.getOrNull()
+            val nombre = when (fecha) {
+                java.time.LocalDate.now() -> "Hoy"
+                java.time.LocalDate.now().minusDays(1) -> "Ayer"
+                null -> d.fecha
+                else -> fecha.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d", ES)).replaceFirstChar { it.uppercase() }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(10.dp))
+                    .clickable { abierto = if (abierto == d.fecha) null else d.fecha }.padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text((if (abierto == d.fecha) "▾ " else "▸ ") + nombre, style = t.tituloTarjeta, color = c.texto)
+                Text("${com.mikel.kcalma.ui.hoy.miles(d.kcal)} kcal", style = t.tituloTarjeta, color = c.texto)
+            }
+            if (abierto == d.fecha) d.comidos.groupBy { it.comida }.toSortedMap().forEach { (comida, l) ->
+                val cd = com.mikel.kcalma.dominio.ComidaDia.entries.getOrNull(comida)
+                Text(
+                    listOfNotNull(cd?.icono, cd?.nombre ?: "Otra").joinToString(" ") + " · ${l.sumOf { it.kcal }} kcal",
+                    style = t.pequeno, color = c.texto2, modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                )
+                l.forEach { a ->
+                    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${a.nombre} · ${a.gramos} g", style = t.pequeno, color = c.texto, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                        Text("${a.kcal} kcal", style = t.pequeno, color = c.texto2)
                     }
                 }
             }
