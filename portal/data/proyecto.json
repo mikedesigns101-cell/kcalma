@@ -8,8 +8,8 @@
     "#E05CC0"
   ],
   "modo": "individual",
-  "ahora": "La 0.9.2 está publicada en GitHub (01/12/2026): el cocinado cambia las calorías, huevos por piezas, mejores búsquedas, Complex marcando cada ejercicio y compartir comidas con amigos (opcional).",
-  "siguiente": "Un subagente prepara en la rama sub/precision que la cámara aprenda de las correcciones de los usuarios (sin fotos). Cuando acabe, Claude lo revisa, lo prueba y lo enseña antes de unirlo.",
+  "ahora": "La 0.9.3 está publicada en GitHub (02/12/2026): la cámara aprende de las correcciones de los usuarios, usa piezas y avisa de cifras raras. Viene encima de la 0.9.2 (cocinado, huevos por piezas, Complex y comidas con amigos).",
+  "siguiente": "Comprobar que el robot de correcciones procesa bien los primeros envíos reales y probar la cámara con piezas en un móvil.",
   "etiquetas": [
     "Android",
     "Kotlin + Compose",

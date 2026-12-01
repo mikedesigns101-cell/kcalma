@@ -1,0 +1,7 @@
+{
+  "id": "r16",
+  "fecha": "2026-12-02T00:15+01:00",
+  "titulo": "Publicada la 0.9.3",
+  "detalle": "La cámara aprende de las correcciones de los usuarios (solo texto, sin fotos), usa piezas («1 plátano», «2 huevos») y avisa de cifras raras. Lo preparó un subagente en la rama sub/precision; Claude lo revisó, lo probó en el emulador y Mikel aprobó publicarla.",
+  "tecnico": "Release v0.9.3, versionCode 22, SHA-256 4cf3158f92f7b6b2d72b9c88148738b5a4f1aafea977ec3c00850ad7635aeff5. Buzón de correcciones: incidencia 17 (etiqueta correcciones); robot comunidad/correcciones.py y workflow correcciones.yml."
+}
