@@ -15,12 +15,23 @@ import sys
 from pathlib import Path
 
 BD = Path(__file__).resolve().parents[2] / "app" / "src" / "main" / "assets" / "alimentos.db"
-VERSION = 3
+VERSION = 6
 
 # Genéricos que se apuntan por piezas: nombre exacto -> (texto de la ración, gramos sin piel)
 RACIONES = {
     "Plátano": ("1 plátano mediano", 120),
+    # Huevo mediano (M) sin cáscara, unos 55 g
+    "Huevo de gallina fresco": ("1 huevo mediano", 55),
+    "Huevo de gallina, frito": ("1 huevo mediano", 55),
+    "Huevo de gallina, hervido, duro": ("1 huevo mediano", 55),
+    "Huevo de gallina, pasado por agua": ("1 huevo mediano", 55),
+    "Huevo de gallina, escalfado": ("1 huevo mediano", 55),
+    "Huevo de gallina, clara, cruda": ("1 clara", 33),
+    "Huevo de gallina, yema, cruda": ("1 yema", 17),
+    "Huevo de codorniz, entero, crudo": ("1 huevo de codorniz", 9),
 }
+
+POPULARES = ["Huevo de gallina fresco", "Huevo de gallina, frito", "Huevo de gallina, hervido, duro", "Plátano"]
 
 # nombre exacto del genérico: kcal, proteínas, hidratos, grasas, fibra (por 100 g; None = no cambiar)
 CORRECCIONES = {
@@ -50,6 +61,11 @@ def corregir(bd: sqlite3.Connection) -> None:
         n = bd.execute(sql, (*[v for _, v in cambios], nombre)).rowcount
         if n != 1:
             print(f"AVISO: «{nombre}» afecta a {n} filas")
+
+    # Genéricos del día a día que deben salir antes que otros con el mismo nombre (huevo de pato, banana chips…)
+    for nombre in POPULARES:
+        if bd.execute("UPDATE alimentos SET popularidad = 2000 WHERE tipo = 'generico' AND nombre = ?", (nombre,)).rowcount != 1:
+            print(f"AVISO: «{nombre}» no está")
 
     for nombre, (racion, gramos) in RACIONES.items():
         n = bd.execute("UPDATE alimentos SET racion = ?, racion_g = ? WHERE tipo = 'generico' AND nombre = ?", (racion, gramos, nombre)).rowcount

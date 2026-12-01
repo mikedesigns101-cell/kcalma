@@ -17,7 +17,7 @@ class Catalogo(private val contexto: Context) {
     private var bd: SQLiteDatabase? = null
 
     /** Subir a la vez que `PRAGMA user_version` del script cuando se regenere la base. */
-    private val version = 3
+    private val version = 6
 
     @Synchronized
     private fun abrir(): SQLiteDatabase {
@@ -50,6 +50,18 @@ class Catalogo(private val contexto: Context) {
     fun buscar(consulta: String, supermercado: String? = null, limite: Int = 40): List<Alimento> {
         val palabras = normalizar(consulta).split(' ').filter { it.isNotEmpty() }.take(5).map(::singular)
         if (palabras.isEmpty()) return emptyList()
+        // «banana» es el genérico «Plátano»: sale delante, para que no gane un producto como «Banana chips»
+        if (palabras.any { it in SINONIMOS } && (supermercado == null || supermercado == "")) {
+            val genericas = consultar(palabras.map { SINONIMOS[it] ?: it }, "", 6).sortedBy { it.nombre.length }
+            return (genericas + consultar(palabras, supermercado, limite)).distinctBy { it.nombre + "|" + it.marca }.take(limite)
+        }
+        // «huevo a la plancha»: delante, los genéricos del alimento sin la forma de cocinarlo (luego se elige en la ficha)
+        val sinCocinar = palabras.filter { w -> w !in VACIAS && COCINADOS.none { w.startsWith(it) } }
+        if (sinCocinar.isNotEmpty() && sinCocinar.size < palabras.size && palabras.any { w -> COCINADOS.any { w.startsWith(it) } } && (supermercado == null || supermercado == "")) {
+            // Primero el genérico ya hecho así («Pollo, pechuga, plancha»), si lo hay
+            val genericas = consultar(palabras.filter { it !in VACIAS }, "", 3) + consultar(sinCocinar, "", 3)
+            return (genericas + consultar(palabras, supermercado, limite)).distinctBy { it.nombre + "|" + it.marca }.take(limite)
+        }
         val pasta = palabras.indexOfFirst { w -> PASTAS.any { w.startsWith(it) } }
         if (pasta < 0 || (supermercado != null && supermercado != "")) return consultar(palabras, supermercado, limite)
         val genericas = consultar(palabras.toMutableList().apply { set(pasta, "pasta"); add("alimenticia") }, "", 8)
@@ -67,11 +79,17 @@ class Catalogo(private val contexto: Context) {
         }
         argumentos += " ${palabras.first()}%"
         val sql = "SELECT * FROM alimentos WHERE ${condiciones.joinToString(" AND ")} " +
-            "ORDER BY (busca LIKE ?) DESC, popularidad DESC LIMIT $limite"
+            "ORDER BY (busca LIKE ?) DESC, popularidad DESC, LENGTH(nombre) LIMIT $limite"
         return abrir().rawQuery(sql, argumentos.toTypedArray()).use { c -> generateSequence { if (c.moveToNext()) c.alimento() else null }.toList() }
     }
 
     companion object {
+        /** Palabra que se busca (normalizada y en singular) → cómo se llama el genérico. */
+        private val SINONIMOS = mapOf("banana" to "platano", "banano" to "platano")
+
+        private val COCINADOS = listOf("plancha", "frit", "hervid", "horno", "asad", "airfryer", "rebozad", "empanad")
+        private val VACIAS = setOf("a", "al", "la", "el", "de", "del", "en", "con", "y")
+
         private val PASTAS = listOf("espagueti", "spaghetti", "macarron", "tallarin", "fideo", "penne", "fusil", "tagliatelle", "linguine", "lacito")
 
         /** «macarrones» → «macarron», «lentejas» → «lenteja». Como se busca por inicio de palabra, solo amplía. */
