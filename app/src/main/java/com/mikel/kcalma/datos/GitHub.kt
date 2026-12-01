@@ -24,7 +24,7 @@ object GitHub {
 
     /** Deja un comentario en la incidencia [numero]. */
     suspend fun comentario(numero: Int, cuerpo: String): Boolean =
-        enviar("issues/$numero/comments", JSONObject().put("body", cuerpo.take(4000)), "comentario")
+        enviar("issues/$numero/comments", JSONObject().put("body", cuerpo.take(60_000)), "comentario")
 
     private suspend fun enviar(ruta: String, json: JSONObject, etiqueta: String): Boolean = hayToken && withContext(Dispatchers.IO) {
         runCatching {

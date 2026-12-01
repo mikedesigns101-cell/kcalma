@@ -1,0 +1,13 @@
+{
+  "id": "D78",
+  "estado": "decidida",
+  "fecha": "2026-12-01T22:45+01:00",
+  "fechaRespuesta": "2026-12-01T22:45+01:00",
+  "pregunta": "¿Se puede ver lo que come un amigo y su historial de calorías?",
+  "opciones": [
+    "Interruptor «Compartir mis comidas», apagado por defecto",
+    "No compartir nunca las comidas"
+  ],
+  "respuesta": "Sí, con un interruptor aparte, «Compartir mis comidas», apagado hasta que cada uno lo encienda. Se comparten los últimos 7 días: calorías de cada día y los alimentos de cada comida con sus gramos y calorías, cifrados como el resto. Nunca el peso.",
+  "porque": "Lo pidió un amigo desde la app (incidencia 16) y Mikel dejó que Claude lo decidiera con su criterio el 01/12/2026. Apagado por defecto porque lo que come cada uno es más personal que las cifras."
+}

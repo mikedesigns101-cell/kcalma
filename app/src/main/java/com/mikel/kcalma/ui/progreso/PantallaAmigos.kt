@@ -166,7 +166,7 @@ fun PantallaAmigos(
             }
             item {
                 Text(
-                    "Se comparten tu apodo, estas cuatro cifras del mes y, si lo dejas activado, tu detalle; nunca tu peso ni lo que comes. Viajan cifradas con el código del grupo. " +
+                    "Se comparten tu apodo, estas cuatro cifras del mes y, si lo dejas activado, tu detalle y, si lo activas, tus comidas; nunca tu peso. Viajan cifradas con el código del grupo. " +
                         "«Cerca del límite» cuenta a partir de ${Competicion.DIAS_MINIMOS} días apuntados. La general da 3, 2 y 1 puntos a los tres primeros de cada lista.",
                     style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 10.dp),
                 )
@@ -210,7 +210,7 @@ private fun SinGrupo(apodoInicial: String, onCrear: (String) -> Unit, onUnirse: 
         if (error != null) item { Text(error!!, style = t.pequeno, color = c.rojo, modifier = Modifier.padding(top = 8.dp)) }
         item {
             Text(
-                "Se comparten tu apodo, cuatro cifras del mes y, si no lo apagas, los kilos que has perdido y las calorías que llevas hoy. Nunca tu peso ni lo que comes. Todo viaja cifrado con el código del grupo: solo lo lee quien lo tiene.",
+                "Se comparten tu apodo, cuatro cifras del mes y, si no lo apagas, los kilos que has perdido y las calorías que llevas hoy. Lo que comes solo si activas «Compartir mis comidas». Nunca tu peso. Todo viaja cifrado con el código del grupo: solo lo lee quien lo tiene.",
                 style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 12.dp),
             )
         }

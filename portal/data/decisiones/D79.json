@@ -1,0 +1,13 @@
+{
+  "id": "D79",
+  "estado": "decidida",
+  "fecha": "2026-12-01T22:45+01:00",
+  "fechaRespuesta": "2026-12-01T22:45+01:00",
+  "pregunta": "¿Qué pasa con las calorías al elegir cómo está cocinado un alimento?",
+  "opciones": [
+    "Cambiar por la versión ya cocinada de la base si existe",
+    "Sumar siempre aceite aparte"
+  ],
+  "respuesta": "Si la base tiene ese mismo alimento ya hecho así (por ejemplo «Pollo, pechuga, plancha» o «Huevo de gallina, frito»), se usa ese. Si no existe, se suma el aceite aparte, y la cifra de cada alimento ya lo incluye. Un alimento que ya viene cocinado no suma aceite otra vez.",
+  "porque": "Dos amigos avisaron de que al cambiar a plancha las calorías no cambiaban (incidencias 12 y 15). Mikel dejó que Claude lo decidiera el 01/12/2026."
+}

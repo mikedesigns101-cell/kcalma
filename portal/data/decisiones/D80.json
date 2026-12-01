@@ -1,0 +1,13 @@
+{
+  "id": "D80",
+  "estado": "decidida",
+  "fecha": "2026-12-01T22:45+01:00",
+  "fechaRespuesta": "2026-12-01T22:45+01:00",
+  "pregunta": "¿Cómo se marca un Complex durante el entreno?",
+  "opciones": [
+    "Cada ejercicio con su toque y rondas que se pueden cambiar",
+    "Un toque por ronda entera"
+  ],
+  "respuesta": "Se ven todos los ejercicios de la ronda y cada uno se marca al acabarlo; con el último empieza el descanso. Se pueden añadir o quitar rondas durante el entreno y la rutina se queda con ellas para la próxima vez. El botón de ronda entera sigue como atajo.",
+  "porque": "Lo propuso un amigo desde la app (incidencia 14) y Mikel dejó que Claude lo decidiera el 01/12/2026."
+}
