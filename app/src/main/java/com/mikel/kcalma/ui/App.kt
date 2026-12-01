@@ -363,7 +363,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             )
             // El detalle (kilos perdidos y calorías de hoy) solo sale si no se ha apagado en Amigos
             val mia = (if (!amigos.compartirDetalle) base else base.copy(
-                kgPerdidos = Competicion.kgPerdidos(pesos), kcalHoy = (dias[dia.toString()]?.kcal ?: 0.0).toInt(),
+                kgPerdidos = Competicion.kgPerdidos(pesos), kcalHoy = (dias[dia.toString()]?.kcal ?: 0.0).let { kotlin.math.round(it).toInt() },
                 objetivoHoy = plan.kcal + ejercicio, momento = System.currentTimeMillis(),
             )
             ).let { m ->
