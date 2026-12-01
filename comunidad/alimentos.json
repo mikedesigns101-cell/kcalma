@@ -12,5 +12,19 @@
   "sal": 1.8,
   "fecha": "2026-11-28",
   "incidencia": 11
+ },
+ {
+  "nombre": "Atún en aceite",
+  "marca": "Didi",
+  "codigo": "8426963939966",
+  "kcal": 428.0,
+  "proteinas": 17.0,
+  "hidratos": 0.0,
+  "grasas": 40.0,
+  "azucares": 0.0,
+  "saturadas": 6.5,
+  "sal": 1.0,
+  "fecha": "2026-12-01",
+  "incidencia": 13
  }
 ]
