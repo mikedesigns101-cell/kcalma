@@ -1,0 +1,7 @@
+{
+  "id": "r15",
+  "fecha": "2026-12-01T23:30+01:00",
+  "titulo": "Publicada la 0.9.2",
+  "detalle": "El cocinado cambia las calorías (usa la versión ya cocinada de la base o suma el aceite), huevos por piezas, mejores búsquedas (banana, «a la plancha»), Complex marcando cada ejercicio y compartir comidas con amigos (opcional, apagado). Mikel dejó decidir a Claude y aprobó publicarla. VirusTotal no la marca.",
+  "tecnico": "Release v0.9.2, versionCode 21, SHA-256 5dcdb13b9e84db0308956faaa2fc8e43d0357c8cea96d10b64b62eb738d7cb50. Incidencias 12, 14, 15 y 16 cerradas. alimentos.db versión 6. Robot de grupos acepta cifrados de hasta 16 000 caracteres."
+}
