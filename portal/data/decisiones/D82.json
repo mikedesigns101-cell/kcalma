@@ -1,0 +1,14 @@
+{
+  "id": "D82",
+  "estado": "decidida",
+  "fecha": "2026-12-02T17:05+01:00",
+  "fechaRespuesta": "2026-12-02T17:05+01:00",
+  "pregunta": "Movilidad guiada de 5 minutos: ¿cómo avanza y cuenta con amigos?",
+  "opciones": [
+    "Sube por sesiones hechas y la valoración del final",
+    "Sube solo por tiempo",
+    "Cuenta como entreno en Amigos o lleva racha propia"
+  ],
+  "respuesta": "Rutinas de movilidad de 5 minutos guiadas (pasan solas), con 5 niveles y una zona distinta cada día. Se sube de nivel cada unas 6 sesiones; «Fácil» adelanta, «Me ha costado» repite y una semana sin hacerla baja un escalón. No cuenta como entreno en Amigos: lleva su propia racha.",
+  "porque": "Lo pidió Mikel el 02/12/2026 y eligió las opciones recomendadas."
+}

@@ -1,0 +1,16 @@
+{
+  "id": "D83",
+  "estado": "decidida",
+  "fecha": "2026-12-02T17:05+01:00",
+  "fechaRespuesta": "2026-12-02T17:05+01:00",
+  "pregunta": "¿Qué funciones nuevas entran en la 0.10 además de la movilidad?",
+  "opciones": [
+    "Widget y resumen semanal",
+    "Medidas y fotos",
+    "Racha con comodín",
+    "Planificar mañana y recordatorios listos",
+    "Ayuda con los antojos"
+  ],
+  "respuesta": "Medidas y fotos de progreso (las fotos solo en el móvil), planificar las comidas de mañana con recordatorios que solo avisan si no has apuntado, y un botón «Tengo un antojo» con el que el entrenador recomienda acciones con base científica y calcula cuánto cabe hoy si se come igualmente. Se dejan fuera el widget, el resumen semanal y la racha con comodín.",
+  "porque": "Mikel eligió esas funciones el 02/12/2026 y añadió la idea de los antojos."
+}
