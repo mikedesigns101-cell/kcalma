@@ -1,0 +1,7 @@
+{
+  "id": "r17",
+  "fecha": "2026-12-02T17:45+01:00",
+  "titulo": "Publicada la 0.10.0",
+  "detalle": "Movilidad guiada de 5 minutos, «Tengo un antojo», medidas y fotos, planificar mañana, plancha por segundos, nivel y duración real de la sesión, entrenador más fiable y pitidos por el volumen multimedia. La hicieron cuatro subagentes en ramas aparte; Claude las unió, las probó en el emulador y Mikel aprobó publicarla.",
+  "tecnico": "Release v0.10.0, versionCode 23, SHA-256 545c80b757ceb77e608f3b8bdd203fd0eff9ae4132984249ad185fcc6ed97610. diario.db versión 6. 134 tests. Decisiones D82-D85."
+}

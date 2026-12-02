@@ -8,8 +8,8 @@
     "#E05CC0"
   ],
   "modo": "individual",
-  "ahora": "La 0.9.3 está publicada en GitHub (02/12/2026): la cámara aprende de las correcciones de los usuarios, usa piezas y avisa de cifras raras. Viene encima de la 0.9.2 (cocinado, huevos por piezas, Complex y comidas con amigos).",
-  "siguiente": "Comprobar que el robot de correcciones procesa bien los primeros envíos reales y probar la cámara con piezas en un móvil.",
+  "ahora": "La 0.10.0 está publicada en GitHub (02/12/2026): movilidad guiada, ayuda con los antojos, medidas y fotos, planificar mañana, plancha por segundos, nivel y duración real de la sesión, entrenador más fiable y pitidos que se oyen.",
+  "siguiente": "Probarla en un móvil de verdad: oír los pitidos, hacer una foto de progreso y ver cuánto tarda el entrenador. Si salen fallos, versión de arreglo.",
   "etiquetas": [
     "Android",
     "Kotlin + Compose",
