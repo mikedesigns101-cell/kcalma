@@ -8,7 +8,7 @@
     "#E05CC0"
   ],
   "modo": "individual",
-  "ahora": "La 0.11.0 está publicada en GitHub (02/12/2026): caminar, correr y bici con GPS y mapa, tarjeta para compartir el recorrido y HIIT de cardio. Viene encima de la 0.10 (movilidad, antojos, medidas, planificar y niveles).",
+  "ahora": "La 0.11.1 está publicada en GitHub (02/12/2026): arregla que el mapa de las actividades no enseñaba dónde estabas al empezar. Viene encima de la 0.11 (caminar, correr y bici con GPS, tarjeta para compartir y HIIT de cardio).",
   "siguiente": "Probarla en un móvil de verdad: GPS real y batería, pitidos, foto de progreso y velocidad del entrenador. Pendiente: meter las actividades en la copia de seguridad manual.",
   "etiquetas": [
     "Android",

@@ -1,0 +1,7 @@
+{
+  "id": "r19",
+  "fecha": "2026-12-02T20:55+01:00",
+  "titulo": "Publicada la 0.11.1",
+  "detalle": "Arreglo: el mapa de las actividades no enseñaba dónde estabas al empezar (lo avisó Mikel probándola en su móvil). Ahora el punto azul sale desde el primer segundo con la última posición conocida, con su margen de error. Mikel aprobó publicarla.",
+  "tecnico": "Release v0.11.1, versionCode 25, SHA-256 de7f76f97fce7a4dd1e7a51a20013d55a4d7e0a397e6fe69b84ca4aba9ae401b. Posición a pintar: getLastKnownLocation, NETWORK_PROVIDER y GPS hasta 150 m de margen; el recorrido sigue pidiendo 25 m."
+}
