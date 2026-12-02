@@ -129,6 +129,7 @@ private sealed interface Destino {
     data class Dia(val fecha: String) : Destino
     data object Propuesta : Destino
     data object Chat : Destino
+    data object Antojo : Destino
 }
 
 @Composable
@@ -516,6 +517,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         is Destino.Dia -> "Día del historial"
         Destino.Propuesta -> "Propuesta del entrenador"
         Destino.Chat -> "Chat con el entrenador"
+        Destino.Antojo -> "Tengo un antojo"
     }
     if (informePerfil) HojaInforme(TipoEnvio.FALLO, "Desde Perfil", "Perfil", "") { informePerfil = false }
     CompositionLocalProvider(LocalAccionesMas provides accionesMas) {
@@ -637,6 +639,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onPestana = cambiarPestana,
             onPerfil = { pestana = Pestana.PERFIL },
             onAvisos = { pila.add(Destino.Recordatorios) },
+            onAntojo = { pila.add(Destino.Antojo) },
             entreno = if (com.mikel.kcalma.ui.entreno.hayEntrenoHoy(rutinas, sesionesE)) {
                 { com.mikel.kcalma.ui.entreno.TarjetaEntrenoHoy(rutinas, sesionesE, abrirRutina, { empezar(it) }, continuar, mapa = false) }
             } else null,
@@ -716,6 +719,20 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 onDescartar = { resolver(it) },
             )
         } ?: LaunchedEffect(d) { pila.remove(d) }
+        Destino.Antojo -> com.mikel.kcalma.ui.entreno.PantallaAntojo(
+            restantesKcal = restante.kcalInt, restantesProteina = Math.round(restante.proteinas).toInt(),
+            comidoHoy = entradas.groupBy { it.comida }.entries.joinToString("; ") { (cd, l) -> "${cd.nombre}: " + l.joinToString { it.alimento.nombre } },
+            objetivo = perfil.objetivo,
+            pedirIa = if (claveGuardada) ({ p -> claves.gemini()?.let { Gemini.antojo(it, p) } ?: Respuesta.ClaveMala }) else null,
+            buscar = { q -> repo.buscar(q, "").firstOrNull { it.kcal > 0 } },
+            onAtras = { pila.remove(d) },
+            onApuntar = { a, g ->
+                val cd = ComidaDia.segunHora(LocalTime.now().hour)
+                val e = Entrada(0, hoy, cd, a, g, Unidad.GRAMOS, g)
+                pila.remove(d)
+                pila.add(Destino.Ficha(a, cd, sugerida = "Ración propuesta" to e))
+            },
+        )
         Destino.Chat -> com.mikel.kcalma.ui.entreno.PantallaChat(
             mensajes = chat, pensando = pensando, error = errorChat, rutinas = rutinas,
             onAtras = { pila.remove(d) },

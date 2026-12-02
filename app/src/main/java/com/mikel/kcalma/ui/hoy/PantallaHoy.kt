@@ -119,6 +119,8 @@ fun PantallaHoy(
     onAvisos: () -> Unit = {},
     /** Tarjeta del entreno de hoy (solo si toca o hay uno a medias). */
     entreno: (@Composable () -> Unit)? = null,
+    /** Abre «Tengo un antojo». */
+    onAntojo: (() -> Unit)? = null,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -169,6 +171,7 @@ fun PantallaHoy(
             item { Box(lateral.entrada(2)) { FilaMacros(macros) } }
             if (entreno != null) item { Box(lateral.padding(bottom = 9.dp)) { entreno() } }
             if (tarjeta != null) item { Box(lateral) { tarjeta() } }
+            if (onAntojo != null) item { Box(lateral.padding(bottom = 9.dp)) { TarjetaAntojo(onAntojo) } }
             itemsIndexed(ComidaDia.entries.chunked(2)) { i, par ->
                 Row(lateral.entrada(3 + i).padding(bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     par.forEach { cd ->
@@ -183,6 +186,23 @@ fun PantallaHoy(
             }
         }
         BarraInferior(Modifier.align(Alignment.BottomCenter), Pestana.HOY, onPestana, onCamara)
+    }
+}
+
+/** Tarjeta pequeña «¿Antojo?» con el botón que abre la pantalla de antojos. */
+@Composable
+private fun TarjetaAntojo(onClick: () -> Unit) {
+    val c = KcalmaTheme.colores
+    val t = KcalmaTheme.tipo
+    Row(Modifier.fillMaxWidth().vidrio(RoundedCornerShape(18.dp)).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text("¿Antojo?", style = t.tituloTarjeta, color = c.texto)
+            Text("Cuéntaselo a tu entrenador antes de abrir la nevera.", style = t.pequeno, color = c.texto2)
+        }
+        Text(
+            "Tengo un antojo", style = t.tituloTarjeta, color = c.texto, maxLines = 1,
+            modifier = Modifier.vidrio(RoundedCornerShape(16.dp), resaltado = true).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
+        )
     }
 }
 
