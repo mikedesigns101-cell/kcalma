@@ -27,8 +27,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // -PcodigoPrueba y -PetiquetaPrueba solo para probar actualizaciones en el emulador
-        versionCode = (findProperty("codigoPrueba") as String?)?.toInt() ?: 22
-        versionName = "0.9.3"
+        versionCode = (findProperty("codigoPrueba") as String?)?.toInt() ?: 23
+        versionName = "0.10.0"
         buildConfigField("String", "GITHUB_INFORMES", "\"$tokenInformes\"")
         buildConfigField("String", "ETIQUETA_PRUEBA", "\"${findProperty("etiquetaPrueba") ?: ""}\"")
     }
