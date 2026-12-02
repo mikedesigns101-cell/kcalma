@@ -32,6 +32,7 @@ import com.mikel.kcalma.dominio.Tiempos
 import com.mikel.kcalma.dominio.Progresion
 import com.mikel.kcalma.dominio.Rutina
 import com.mikel.kcalma.dominio.Seccion
+import com.mikel.kcalma.dominio.esCardio
 import com.mikel.kcalma.dominio.Sesion
 import com.mikel.kcalma.dominio.volumen
 import com.mikel.kcalma.ui.componentes.BurbujaIcono
@@ -110,7 +111,8 @@ fun PantallaEntreno(
     val t = KcalmaTheme.tipo
     val lateral = Modifier.padding(horizontal = MARGEN)
     val propias = rutinas.filter { it.seccion == seccion && !it.predefinida }
-    val hechas = rutinas.filter { it.seccion == seccion && it.predefinida }
+    val hechas = rutinas.filter { it.seccion == seccion && it.predefinida && !esCardio(it) }
+    val cardio = rutinas.filter { it.predefinida && esCardio(it) }
     Box(Modifier.fillMaxSize().fondoKcalma()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(top = 12.dp, bottom = 130.dp)) {
             item {
@@ -142,6 +144,10 @@ fun PantallaEntreno(
             item { Box(lateral.padding(top = 10.dp)) { entrenador() } }
             item { NivelYTiempo(ajustes, rutinas, sesiones, onAjuste, lateral.padding(top = 14.dp)) }
             if (seccion == Seccion.KETTLEBELL) item { Kettlebells(ajustes.kettlebells, onKettlebells, lateral.padding(top = 14.dp)) }
+            if (cardio.isNotEmpty()) {
+                item { Rotulo("HIIT de cardio · sin material", lateral) }
+                items(cardio, key = { "c${it.id}" }) { r -> FilaRutina(r, lateral) { onAbrir(r) } }
+            }
             if (propias.isNotEmpty()) {
                 item { Rotulo("Tus rutinas", lateral) }
                 items(propias, key = { it.id }) { r -> FilaRutina(r, lateral) { onAbrir(r) } }

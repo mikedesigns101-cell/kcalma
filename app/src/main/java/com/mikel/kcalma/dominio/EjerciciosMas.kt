@@ -305,11 +305,11 @@ internal object EjerciciosMas {
         // ---------- Cardio / cuerpo ----------
         e("burpee", "Burpee", CUERPO, SALTO, setOf(CUADRICEPS, PECHO), setOf(HOMBRO, ABDOMEN),
             "Agáchate y apoya las manos;Salta atrás a plancha|y haz una flexión;Vuelve y salta arriba", "Hundir la cadera en la plancha."),
-        e("jumping_jacks", "Saltos de tijera", CUERPO, SALTO, setOf(GEMELOS), setOf(HOMBRO),
+        e("jumping_jacks", "Saltos de tijera", CUERPO, Patron.TIJERA, setOf(GEMELOS), setOf(HOMBRO),
             "De pie;Salta abriendo piernas y brazos;Vuelve a cerrar", "Caer sobre los talones."),
         e("comba", "Comba", CUERPO, GEMELO, setOf(GEMELOS), setOf(ANTEBRAZO, HOMBRO),
             "Codos pegados;Salta bajito|sobre las puntas;Gira con las muñecas", "Saltar demasiado alto."),
-        e("rodillas_altas", "Rodillas altas", CUERPO, ESCALADOR, setOf(CUADRICEPS), setOf(ABDOMEN, GEMELOS),
+        e("rodillas_altas", "Rodillas altas", CUERPO, Patron.RODILLAS, setOf(CUADRICEPS), setOf(ABDOMEN, GEMELOS),
             "Corre sin moverte;Sube las rodillas a la cadera;Brazos activos", "Ir encorvado."),
         e("salto_caja", "Salto al cajón", CUERPO, SALTO, setOf(CUADRICEPS, GLUTEO), setOf(GEMELOS),
             "Delante del cajón;Salta y cae con los dos pies;Baja andando", "Bajar saltando hacia atrás."),

@@ -25,7 +25,7 @@ import com.mikel.kcalma.dominio.Musculo.TRICEPS
 /** Catálogo de ejercicios. Los ids son para siempre: el historial los guarda. */
 object Ejercicios {
     val todos: List<Ejercicio> get() = TODOS
-    private val TODOS: List<Ejercicio> by lazy { BASE + EjerciciosMas.lista }
+    private val TODOS: List<Ejercicio> by lazy { BASE + EjerciciosMas.lista + EjerciciosCardio.lista }
     private val BASE: List<Ejercicio> = listOf(
         // ---------- Pierna ----------
         Ejercicio(
@@ -339,7 +339,9 @@ object Ejercicios {
 object Rutinas {
     private fun b(id: String, s: Int, min: Int, max: Int, d: Int) = BloqueRutina(id, s, min, max, d)
 
-    val predefinidas: List<Rutina> = listOf(
+    val predefinidas: List<Rutina> by lazy { BASE + RutinasCardio.hiit }
+
+    private val BASE: List<Rutina> = listOf(
         Rutina(
             "p_torso", "Torso", Seccion.GIMNASIO,
             listOf(
