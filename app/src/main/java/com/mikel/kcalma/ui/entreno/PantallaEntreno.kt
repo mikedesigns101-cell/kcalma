@@ -105,6 +105,10 @@ fun PantallaEntreno(
     movilidad: (@Composable () -> Unit)? = null,
     /** Guarda un ajuste del entreno (clave, valor): nivel, minutos de ejercicio, subida descartada. */
     onAjuste: (String, String) -> Unit = { _, _ -> },
+    /** Arriba del todo: «Salir a moverme» (caminar, correr y bici con GPS). */
+    moverse: (@Composable () -> Unit)? = null,
+    /** Debajo: las últimas actividades con GPS. */
+    ultimasActividades: (@Composable () -> Unit)? = null,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -119,6 +123,8 @@ fun PantallaEntreno(
                     com.mikel.kcalma.ui.componentes.BotonCristal(Ic.CHAT, onChat)
                 }
             }
+            if (moverse != null) item { Box(lateral) { moverse() } }
+            if (ultimasActividades != null) item { Box(lateral.padding(bottom = 12.dp)) { ultimasActividades() } }
             item {
                 Box(lateral) {
                     Segmentado(

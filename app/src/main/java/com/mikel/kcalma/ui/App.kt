@@ -133,6 +133,8 @@ private sealed interface Destino {
     data class Movilidad(val sesion: com.mikel.kcalma.dominio.SesionMov, val base: com.mikel.kcalma.dominio.EstadoMov) : Destino
     data object Medidas : Destino
     data object Manana : Destino
+    /** Caminar, correr y bici con GPS: en directo, resumen, historial y compartir. */
+    data class Moverse(val vista: com.mikel.kcalma.ui.actividad.VistaActividad) : Destino
 }
 
 @Composable
@@ -165,7 +167,10 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     var pasosHoy by remember { mutableStateOf<Long?>(null) }
     val podometro = remember { com.mikel.kcalma.datos.Podometro(contexto.applicationContext) }
     var podometroOn by remember { mutableStateOf(podometro.activado) }
-    val ejercicio = pasosHoy?.let { Actividad.suma(perfil, it) } ?: 0
+    // Actividades con GPS (D87): sus kcal se suman y sus pasos no cuentan dos veces
+    val recorridos by remember { com.mikel.kcalma.datos.Actividades.de(contexto).terminadas() }.collectAsState(initial = emptyList())
+    val recorridosHoy = recorridos.filter { com.mikel.kcalma.dominio.Recorridos.fecha(it.inicio).toString() == hoy }
+    val ejercicio = com.mikel.kcalma.dominio.Recorridos.ejercicioDelDia(perfil, pasosHoy, recorridosHoy)
     val restante = Nutrientes(plan.kcal + ejercicio - comido.kcal, plan.proteinaG - comido.proteinas, plan.hidratosG - comido.hidratos, plan.grasasG - comido.grasas)
     // Filtros del buscador: los supermercados del usuario o, si no eligió, los dos con más productos
     val supermercados = perfil.supermercados.sortedBy { SUPERMERCADOS.indexOf(it) }.ifEmpty { listOf("Mercadona", "Lidl") }
@@ -204,7 +209,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         val deSalud = if (estadoSalud == Salud.Estado.CONECTADO) salud.pasosHoy() else null
         val delMovil = if (podometroOn) { podometro.leer(); podometro.pasosHoy() } else null
         pasosHoy = listOfNotNull(deSalud, delMovil).maxOrNull()
-        pasosHoy?.let { WidgetHoy.guardarEjercicio(contexto, Actividad.suma(perfil, it)); WidgetHoy.refrescar(contexto) }
+        pasosHoy?.let { WidgetHoy.guardarEjercicio(contexto, com.mikel.kcalma.dominio.Recorridos.ejercicioDelDia(perfil, it, recorridosHoy)); WidgetHoy.refrescar(contexto) }
     }
     val pedirPasos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         if (concedido) { podometro.activar(); podometroOn = true; ultimaSalud = 0; aviso("Podómetro encendido") }
@@ -254,6 +259,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             a == "medidas" -> { pestana = Pestana.PROGRESO; pila.add(Destino.Medidas) }
             a.startsWith("comida:") -> ComidaDia.entries.firstOrNull { it.name == a.removePrefix("comida:") }?.let { pila.add(Destino.Comida(it)) }
             a.startsWith("anadir:") -> ComidaDia.entries.firstOrNull { it.name == a.removePrefix("anadir:") }?.let { pila.add(Destino.Anadir(it)) }
+            a == "actividad" -> { pestana = Pestana.ENTRENO; pila.add(Destino.Moverse(com.mikel.kcalma.ui.actividad.VistaActividad.EnDirecto)) }
         }
     }
     val cambiarPestana: (Pestana) -> Unit = { pestana = it }
@@ -385,7 +391,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             val pasos = (deSalud.keys + delMovil.keys).associateWith { maxOf(deSalud[it] ?: 0L, delMovil[it] ?: 0L) }
             val base = Competicion.miMarca(
                 amigos.miembro, amigos.apodo, dia, dias, plan.kcal,
-                sesionesE.filter { it.terminada }.map { Entrenador.fecha(it.inicio) }, pasos,
+                sesionesE.filter { it.terminada }.map { Entrenador.fecha(it.inicio) } + com.mikel.kcalma.dominio.Recorridos.fechasEntreno(recorridos), pasos,
             )
             // El detalle (kilos perdidos y calorías de hoy) solo sale si no se ha apagado en Amigos
             val mia = (if (!amigos.compartirDetalle) base else base.copy(
@@ -544,6 +550,12 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         is Destino.Movilidad -> "Movilidad guiada"
         Destino.Medidas -> "Medidas y fotos"
         Destino.Manana -> "Planificar mañana"
+        is Destino.Moverse -> d.vista.nombre
+    }
+    // Actividad con GPS a medias tras cerrar Android la app: se vuelve a grabar y se abre en directo
+    com.mikel.kcalma.ui.actividad.RecuperarActividad(perfil.pesoKg) {
+        if ((pila.lastOrNull() as? Destino.Moverse)?.vista != com.mikel.kcalma.ui.actividad.VistaActividad.EnDirecto)
+            pila.add(Destino.Moverse(com.mikel.kcalma.ui.actividad.VistaActividad.EnDirecto))
     }
     if (informePerfil) HojaInforme(TipoEnvio.FALLO, "Desde Perfil", "Perfil", "") { informePerfil = false }
     CompositionLocalProvider(LocalAccionesMas provides accionesMas) {
@@ -592,6 +604,14 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             enMovilidad = verMovilidad,
             onMovilidad = { verMovilidad = it },
             movilidad = { com.mikel.kcalma.ui.entreno.ContenidoMovilidad(movEstado, movDias, empezarMov) },
+            moverse = { com.mikel.kcalma.ui.actividad.BloqueMoverse { pila.add(Destino.Moverse(com.mikel.kcalma.ui.actividad.VistaActividad.EnDirecto)) } },
+            ultimasActividades = {
+                com.mikel.kcalma.ui.actividad.UltimasActividades(
+                    recorridos,
+                    onAbrir = { pila.add(Destino.Moverse(com.mikel.kcalma.ui.actividad.VistaActividad.Resumen(it.id))) },
+                    onTodas = { pila.add(Destino.Moverse(com.mikel.kcalma.ui.actividad.VistaActividad.Historial)) },
+                )
+            },
         ) else if (pestana == Pestana.PERFIL) PantallaPerfil(
             perfil = perfil,
             pesos = pesos,
@@ -680,9 +700,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onIdea = { pila.add(Destino.VerIdea(it, proxima)) },
             onVerIdeas = { comidaIdeas = null; pestana = Pestana.IDEAS },
             ejercicio = ejercicio,
-            detalleEjercicio = pasosHoy?.takeIf { ejercicio > 0 }?.let { p ->
-                "👟 ${"%,d".format(java.util.Locale.US, p).replace(',', '.')} pasos · sumamos la mitad de lo que caminas de más"
-            },
+            detalleEjercicio = com.mikel.kcalma.ui.actividad.textoEjercicio(pasosHoy, recorridosHoy, ejercicio),
             tarjeta = propuesta?.let { p ->
                 {
                     TarjetaAjuste(
@@ -1081,10 +1099,16 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 pila.removeAt(pila.lastIndex); aviso("Clave guardada")
             },
         )
+        is Destino.Moverse -> com.mikel.kcalma.ui.actividad.PantallaActividad(
+            vista = d.vista, perfil = perfil, apodo = amigos.apodo,
+            onIr = { v -> if (pila.lastOrNull() == d) pila[pila.lastIndex] = Destino.Moverse(v) },
+            onAbrir = { v -> pila.add(Destino.Moverse(v)) },
+            onCerrar = { pila.remove(d) },
+        )
     }
     // Burbujas 💡 y 🐞 encima de todo, abajo a la derecha por encima de la barra. En plena sesión de entreno no hay
     // hueco libre (tapaban los botones de las series y el cronómetro): ahí no salen
-    if (pila.lastOrNull() !is Destino.Sesion) BurbujasInforme(
+    if (pila.lastOrNull() !is Destino.Sesion && (pila.lastOrNull() as? Destino.Moverse)?.vista != com.mikel.kcalma.ui.actividad.VistaActividad.EnDirecto) BurbujasInforme(
         pantalla,
         androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding()
             .padding(end = 14.dp, bottom = if (pila.isEmpty()) 96.dp else if (pila.last() == Destino.Chat) 150.dp else 90.dp),

@@ -11,12 +11,18 @@
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <!-- Podómetro del móvil: leer el sensor de pasos (solo si el usuario lo enciende en Perfil) -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Caminar, correr y bici con GPS: solo con la app delante y un servicio en primer plano (sin ubicación en segundo plano) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <!-- Para saber si Health Connect está instalado (Android 13 o anterior) -->
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
     </queries>
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -77,6 +83,12 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Graba la actividad con el GPS también con la pantalla apagada -->
+        <service
+            android:name=".datos.ServicioRecorrido"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

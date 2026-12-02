@@ -4,4 +4,6 @@
     <cache-path name="actualizacion" path="actualizacion/" />
     <!-- Foto que hace la cámara del sistema antes de guardarla redimensionada -->
     <cache-path name="fotos_temp" path="fotos_temp/" />
+    <!-- Tarjeta de una actividad para compartir (imagen) -->
+    <cache-path name="tarjetas" path="tarjetas/" />
 </paths>
