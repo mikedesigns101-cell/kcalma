@@ -1,0 +1,15 @@
+{
+  "id": "D85",
+  "estado": "decidida",
+  "fecha": "2026-12-02T17:20+01:00",
+  "fechaRespuesta": "2026-12-02T17:20+01:00",
+  "pregunta": "¿Cómo mejoramos el entrenador de IA?",
+  "opciones": [
+    "Arreglo gratuito ahora e intermediario con Gemini de pago después",
+    "Solo el arreglo gratuito",
+    "Intermediario con IA gratuita",
+    "IA dentro del móvil"
+  ],
+  "respuesta": "Solo el arreglo gratuito: el modelo que responde antes primero, respuesta que sale mientras se escribe, reintentos si Google está saturado, salto a otro modelo si tarda y mejores instrucciones. Cada usuario sigue poniendo su clave de Gemini.",
+  "porque": "Mikel lo eligió el 02/12/2026. Una clave compartida en la app se puede robar y el plan gratuito de Google no se permite con usuarios de la UE; un intermediario de pago costaría unos euros al mes."
+}

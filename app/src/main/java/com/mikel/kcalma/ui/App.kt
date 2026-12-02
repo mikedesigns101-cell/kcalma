@@ -1082,8 +1082,9 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             },
         )
     }
-    // Burbujas 💡 y 🐞 encima de todo, abajo a la derecha por encima de la barra
-    BurbujasInforme(
+    // Burbujas 💡 y 🐞 encima de todo, abajo a la derecha por encima de la barra. En plena sesión de entreno no hay
+    // hueco libre (tapaban los botones de las series y el cronómetro): ahí no salen
+    if (pila.lastOrNull() !is Destino.Sesion) BurbujasInforme(
         pantalla,
         androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding()
             .padding(end = 14.dp, bottom = if (pila.isEmpty()) 96.dp else if (pila.last() == Destino.Chat) 150.dp else 90.dp),

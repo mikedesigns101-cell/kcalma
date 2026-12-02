@@ -1,0 +1,14 @@
+{
+  "id": "D84",
+  "estado": "decidida",
+  "fecha": "2026-12-02T17:20+01:00",
+  "fechaRespuesta": "2026-12-02T17:20+01:00",
+  "pregunta": "¿Qué significan los minutos que elige el usuario para entrenar?",
+  "opciones": [
+    "Sesión real total, con descansos",
+    "Ejercicio puro siempre",
+    "Ejercicio puro con tope de series"
+  ],
+  "respuesta": "Los minutos son lo que dura la sesión de verdad, con descansos y medida con el ritmo de cada uno, en todos los formatos. Se enseña también cuánto de eso es esfuerzo («31 min · 11 de esfuerzo»).",
+  "porque": "Mikel lo eligió el 02/12/2026 al ver que 30 minutos de ejercicio puro daban 50 series y 1 h 50 de sesión. Reemplaza la idea inicial de contar solo el ejercicio."
+}
