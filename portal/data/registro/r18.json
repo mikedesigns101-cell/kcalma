@@ -1,0 +1,7 @@
+{
+  "id": "r18",
+  "fecha": "2026-12-02T20:10+01:00",
+  "titulo": "Publicada la 0.11.0",
+  "detalle": "Caminar, correr y bici con GPS (mapa libre en directo, resumen con esfuerzo estimado y tarjeta para compartir) y HIIT de cardio sin material. La hicieron dos subagentes en ramas aparte; Claude las unió, las probó en el emulador con un paseo GPS simulado y Mikel aprobó publicarla.",
+  "tecnico": "Release v0.11.0, versionCode 24, SHA-256 255b50696ef042db9deab061d79f73b61e6fe187ae45b09b3e47316a302f9059. MapLibre 13.8.0 con OpenFreeMap; actividades.db v1; librerías nativas comprimidas y sin x86 de 32 bits (APK 29,4 MB). 152 tests. Decisiones D86-D88."
+}

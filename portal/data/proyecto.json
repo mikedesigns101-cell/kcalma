@@ -8,8 +8,8 @@
     "#E05CC0"
   ],
   "modo": "individual",
-  "ahora": "La 0.10.0 está publicada en GitHub (02/12/2026): movilidad guiada, ayuda con los antojos, medidas y fotos, planificar mañana, plancha por segundos, nivel y duración real de la sesión, entrenador más fiable y pitidos que se oyen.",
-  "siguiente": "Probarla en un móvil de verdad: oír los pitidos, hacer una foto de progreso y ver cuánto tarda el entrenador. Si salen fallos, versión de arreglo.",
+  "ahora": "La 0.11.0 está publicada en GitHub (02/12/2026): caminar, correr y bici con GPS y mapa, tarjeta para compartir el recorrido y HIIT de cardio. Viene encima de la 0.10 (movilidad, antojos, medidas, planificar y niveles).",
+  "siguiente": "Probarla en un móvil de verdad: GPS real y batería, pitidos, foto de progreso y velocidad del entrenador. Pendiente: meter las actividades en la copia de seguridad manual.",
   "etiquetas": [
     "Android",
     "Kotlin + Compose",
