@@ -27,8 +27,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // -PcodigoPrueba y -PetiquetaPrueba solo para probar actualizaciones en el emulador
-        versionCode = (findProperty("codigoPrueba") as String?)?.toInt() ?: 23
-        versionName = "0.10.0"
+        versionCode = (findProperty("codigoPrueba") as String?)?.toInt() ?: 24
+        versionName = "0.11.0"
         buildConfigField("String", "GITHUB_INFORMES", "\"$tokenInformes\"")
         buildConfigField("String", "ETIQUETA_PRUEBA", "\"${findProperty("etiquetaPrueba") ?: ""}\"")
     }
@@ -48,8 +48,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // El mapa (MapLibre) trae una librería de ~13 MB por tipo de procesador. Fuera la x86 de 32 bits, que no usa
+            // ningún móvil actual; x86_64 se queda para poder probar la versión firmada en el emulador.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         }
     }
+    // Librerías nativas comprimidas dentro de la APK: la descarga pesa mucho menos
+    packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

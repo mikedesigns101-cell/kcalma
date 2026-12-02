@@ -2,6 +2,7 @@ package com.mikel.kcalma.ui.actividad
 
 import android.content.Context
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -195,8 +196,10 @@ fun MapaRecorrido(puntos: List<PuntoGps>, modifier: Modifier = Modifier, seguir:
     Box(modifier) {
         AndroidView({ vista }, Modifier.matchParentSize())
         Text(
-            ATRIBUCION_MAPA, style = KcalmaTheme.tipo.diminuto, color = c.texto2,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+            ATRIBUCION_MAPA, style = KcalmaTheme.tipo.diminuto, color = c.texto,
+            // Sobre fondo oscuro para que se lea también encima de un mapa claro
+            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                .background(c.fondo0.copy(alpha = .72f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }
 }
