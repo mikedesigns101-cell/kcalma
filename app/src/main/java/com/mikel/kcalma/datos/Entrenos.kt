@@ -6,6 +6,9 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.mikel.kcalma.dominio.BloqueRutina
+import com.mikel.kcalma.dominio.Calibracion
+import com.mikel.kcalma.dominio.Escalado
+import com.mikel.kcalma.dominio.Nivel
 import com.mikel.kcalma.dominio.Formato
 import com.mikel.kcalma.dominio.Rutina
 import com.mikel.kcalma.dominio.Rutinas
@@ -25,6 +28,11 @@ data class AjustesEntreno(
     val kettlebells: List<Double> = listOf(12.0, 16.0, 24.0),
     /** Propuesta semanal del entrenador (JSON de [Coach.Propuesta]); vacía si no hay. */
     val propuesta: String = "",
+    /** Nivel y minutos de ejercicio con los que se ajustan las rutinas hechas. */
+    val nivel: Nivel = Nivel.INTERMEDIO,
+    val minutos: Int = 30,
+    /** Cuándo (millis) dijo «ahora no» a subir de nivel. */
+    val subidaDescartada: Long = 0,
 )
 
 /**
@@ -56,6 +64,9 @@ class Entrenos(contexto: Context) : SQLiteOpenHelper(contexto, "entreno.db", nul
         return AjustesEntreno(
             m["kettlebells"]?.split(",")?.mapNotNull { it.toDoubleOrNull() } ?: d.kettlebells,
             m["propuesta"] ?: "",
+            Nivel.entries.firstOrNull { it.name == m["nivel"] } ?: d.nivel,
+            m["minutos"]?.toIntOrNull()?.takeIf { it in 5..180 } ?: d.minutos,
+            m["subida_descartada"]?.toLongOrNull() ?: 0,
         )
     }
 
@@ -78,13 +89,37 @@ class Entrenos(contexto: Context) : SQLiteOpenHelper(contexto, "entreno.db", nul
         }
         // Las hechas, en su orden (con la copia del usuario si la cambió; vacía = oculta), y luego las suyas
         val porId = propias.associateBy { it.id }
-        return Rutinas.predefinidas.mapNotNull { p -> porId[p.id]?.takeIf { it.bloques.isNotEmpty() } ?: p.takeIf { p.id !in porId } } +
-            propias.filter { !it.predefinida }
+        val aj = leerAjustes()
+        val base = Rutinas.predefinidas.map { porId[it.id] ?: it } + propias.filter { !it.predefinida }
+        val ritmo = Calibracion.ritmo(leerSesiones(), base)
+        return Rutinas.predefinidas.mapNotNull { p ->
+            val copia = porId[p.id]
+            when {
+                copia != null && copia.bloques.isEmpty() -> null
+                // Una copia solo con otros días no cuenta como editada: sigue ajustándose a tu nivel y tu tiempo
+                copia != null && copia.copy(dias = p.dias) != p -> copia.copy(ritmo = ritmo)
+                else -> Escalado.escalar(p, aj.nivel, aj.minutos, ritmo).copy(dias = diasGuardados(p.id) ?: copia?.dias ?: p.dias)
+            }
+        } + propias.filter { !it.predefinida }.map { it.copy(ritmo = ritmo) }
     }
+
+    private fun diasGuardados(id: String): Set<Int>? =
+        readableDatabase.rawQuery("SELECT valor FROM ajustes WHERE clave = ?", arrayOf("dias_$id")).use { c ->
+            if (c.moveToFirst()) c.getString(0).split(",").mapNotNull { it.toIntOrNull() }.toSet() else null
+        }
 
     /** Guarda una rutina. Si es una de las hechas, se guarda la copia editada con su mismo id. Devuelve el id. */
     fun guardarRutina(r: Rutina): String {
         val id = r.id.ifEmpty { "u${System.currentTimeMillis()}" }
+        // Una hecha ajustada a tu nivel en la que solo cambian los días: se guardan los días, no una copia congelada
+        if (r.predefinida && r.escalada) {
+            val p = Rutinas.predefinidas.firstOrNull { it.id == r.id }
+            val aj = leerAjustes()
+            if (p != null && r.copy(dias = emptySet()) == Escalado.escalar(p, aj.nivel, aj.minutos, r.ritmo).copy(dias = emptySet())) {
+                guardarAjuste("dias_$id", r.dias.sorted().joinToString(","))
+                return id
+            }
+        }
         val v = ContentValues().apply { put("id", id); put("datos", json(r.copy(id = id)).toString()); put("creado", System.currentTimeMillis()) }
         val bd = writableDatabase
         if (bd.update("rutinas", ContentValues().apply { put("datos", v.getAsString("datos")) }, "id = ?", arrayOf(id)) == 0) bd.insert("rutinas", null, v)

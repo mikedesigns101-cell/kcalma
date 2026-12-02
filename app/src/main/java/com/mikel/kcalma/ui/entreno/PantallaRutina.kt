@@ -105,16 +105,16 @@ fun PantallaRutina(
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(ej.nombre, style = t.tituloTarjeta, color = c.texto)
                         Text(
-                            if (r.formato == Formato.SERIES) "${b.series} × ${b.repsMin}–${b.repsMax}${if (ej.porLado) " por lado" else ""} · descanso ${b.descanso} s"
+                            if (r.formato == Formato.SERIES) "${b.series} × ${ej.rango(b.repsMin, b.repsMax)}${if (ej.porLado) " por lado" else ""} · descanso ${b.descanso} s"
                             else if (r.formato == Formato.INTERVALOS) "${r.trabajo} s de trabajo · ${r.pausa} s de descanso"
-                            else "${b.repsMin} reps${if (ej.porLado) " por lado" else ""}",
+                            else "${if (ej.porTiempo) "${b.repsMin} s" else "${b.repsMin} reps"}${if (ej.porLado) " por lado" else ""}",
                             style = t.pequeno, color = c.texto2,
                         )
                     }
                     if (ultima.isNotEmpty()) {
                         val m = ultima.maxBy { it.kg }
                         Text(
-                            if (ej.conPeso) "${Progresion.kg(m.kg)} × ${m.reps}" else "× ${ultima.maxOf { it.reps }}",
+                            if (ej.conPeso) "${Progresion.kg(m.kg)} × ${m.reps}" else ej.valor(ultima.maxOf { it.reps }).let { if (ej.porTiempo) it else "× $it" },
                             style = t.pequeno, color = c.acento,
                         )
                     }
@@ -123,7 +123,7 @@ fun PantallaRutina(
             item {
                 when {
                     !r.predefinida -> BotonTexto("Borrar rutina", onBorrar, lateral.padding(top = 8.dp), c.rojo)
-                    original != null && original != r.copy(dias = original.dias) -> BotonTexto("Volver a la original", onBorrar, lateral.padding(top = 8.dp))
+                    original != null && !r.escalada -> BotonTexto("Volver a la original", onBorrar, lateral.padding(top = 8.dp))
                 }
             }
         }
@@ -203,7 +203,7 @@ fun PantallaFichaEjercicio(ej: Ejercicio, sesiones: List<Sesion>, onAtras: () ->
                     Row(lateral.padding(bottom = 10.dp).fillMaxWidth().vidrio(RoundedCornerShape(18.dp), resaltado = true).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         com.mikel.kcalma.ui.componentes.Icono(com.mikel.kcalma.ui.componentes.Ic.TROFEO, tamano = 20.dp)
                         Text("  Tu mejor marca", style = t.cuerpo, color = c.texto2, modifier = Modifier.weight(1f))
-                        Text(if (ej.conPeso) "${Progresion.kg(mejor.kg)} kg × ${mejor.reps}" else "${mejor.reps} reps", style = t.numero, color = c.texto)
+                        Text(if (ej.conPeso) "${Progresion.kg(mejor.kg)} kg × ${mejor.reps}" else if (ej.porTiempo) "${mejor.reps} s" else "${mejor.reps} reps", style = t.numero, color = c.texto)
                     }
                 }
                 if (hechas.isEmpty()) item {
@@ -215,7 +215,7 @@ fun PantallaFichaEjercicio(ej: Ejercicio, sesiones: List<Sesion>, onAtras: () ->
                         Text("${DIAS[f.dayOfWeek.value - 1]} ${f.dayOfMonth}/${f.monthValue} · ${s.nombre}", style = t.pequeno, color = c.texto3)
                         Text(
                             s.series.filter { it.ejercicio == ej.id && it.hecha }
-                                .joinToString("   ") { if (ej.conPeso) "${Progresion.kg(it.kg)}×${it.reps}" else "×${it.reps}" },
+                                .joinToString("   ") { if (ej.conPeso) "${Progresion.kg(it.kg)}×${it.reps}" else if (ej.porTiempo) "${it.reps} s" else "×${it.reps}" },
                             style = t.cuerpo, color = c.texto,
                         )
                     }

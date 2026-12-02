@@ -191,6 +191,10 @@ private fun SesionSeries(
     var actual by rememberSaveable { mutableIntStateOf(0) }
     var finDescanso by rememberSaveable { mutableLongStateOf(0L) }
     var avisado by rememberSaveable { mutableStateOf(true) }
+    // Ejercicios por tiempo: la serie que se está cronometrando (su orden guardado, -1 si ninguna), desde cuándo y si ya pitó
+    var corriendo by rememberSaveable { mutableIntStateOf(-1) }
+    var inicioCuenta by rememberSaveable { mutableLongStateOf(0L) }
+    var pitado by rememberSaveable { mutableStateOf(false) }
     // Planes y filas: se calculan una vez por sesión (al volver, se recupera lo ya marcado)
     val planes = remember(sesion.id) {
         bloques.map { b ->
@@ -216,6 +220,14 @@ private fun SesionSeries(
     val historial = remember(sesion.id, ej.id) { sesiones.historial(ej.id, sin = sesion.id) }
     val restante = ((finDescanso - reloj) / 1000).coerceAtLeast(0)
     LaunchedEffect(restante, avisado) { if (restante == 0L && !avisado) { avisado = true; avisar(contexto, true) } }
+
+    val tiempo = ej.porTiempo
+    val cuentaAqui = if (tiempo) filas[bi]!!.indices.firstOrNull { orden(bi, it) == corriendo } else null
+    val segundos = ((reloj - inicioCuenta) / 1000).coerceAtLeast(0)
+    val objetivo = cuentaAqui?.let { plan.series[it].reps } ?: 0
+    LaunchedEffect(segundos, corriendo) {
+        if (corriendo >= 0 && objetivo > 0 && segundos >= objetivo && !pitado) { pitado = true; avisar(contexto, true) }
+    }
 
     fun guardar(i: Int) {
         val f = filas[bi]!![i]
@@ -243,7 +255,7 @@ private fun SesionSeries(
                     FiguraEjercicio(ej, Modifier.size(72.dp))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(ej.nombre, style = t.tituloPaso, color = c.texto)
-                        Text("${b.series} × ${b.repsMin}–${b.repsMax}${if (ej.porLado) " por lado" else ""}", style = t.pequeno, color = c.texto2)
+                        Text("${b.series} × ${ej.rango(b.repsMin, b.repsMax)}${if (ej.porLado) " por lado" else ""}", style = t.pequeno, color = c.texto2)
                         Text("Ver cómo se hace ›", style = t.pequeno, color = c.acento, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
@@ -256,7 +268,7 @@ private fun SesionSeries(
             }
             item {
                 Row(Modifier.padding(top = 14.dp, bottom = 6.dp).fillMaxWidth()) {
-                    Cabeza("Serie", 0.6f); Cabeza("Anterior", 1.3f); Cabeza(if (ej.conPeso) "kg" else "", 1f); Cabeza("Reps", 1f); Cabeza("", 0.7f)
+                    Cabeza("Serie", 0.6f); Cabeza("Anterior", 1.3f); Cabeza(if (ej.conPeso) "kg" else "", 1f); Cabeza(if (tiempo) "Segundos" else "Reps", 1f); Cabeza("", if (tiempo) 1.3f else 0.7f)
                 }
             }
             filas[bi]!!.forEachIndexed { i, f ->
@@ -272,7 +284,7 @@ private fun SesionSeries(
                             if (record) Icono(Ic.TROFEO, tamano = 18.dp) else Text("${i + 1}", style = t.numero, color = c.texto2)
                         }
                         Text(
-                            when { ant == null -> "—"; ej.conPeso -> "${Progresion.kg(ant.kg)} × ${ant.reps}"; else -> "× ${ant.reps}" },
+                            when { ant == null -> "—"; ej.conPeso -> "${Progresion.kg(ant.kg)} × ${ant.reps}"; tiempo -> "${ant.reps} s"; else -> "× ${ant.reps}" },
                             style = t.pequeno, color = c.texto3, textAlign = TextAlign.Center, modifier = Modifier.weight(1.3f),
                         )
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -283,10 +295,32 @@ private fun SesionSeries(
                             }
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Celda(f.reps, false) { f.reps = it; if (f.hecha) guardar(i) }
+                            if (cuentaAqui == i) Text(reloj(segundos), style = t.numero, color = c.acento, textAlign = TextAlign.Center)
+                            else Celda(f.reps, false) { f.reps = it; if (f.hecha) guardar(i) }
                         }
-                        Box(Modifier.weight(.7f), contentAlignment = Alignment.Center) {
-                            Box(
+                        Box(Modifier.weight(if (tiempo) 1.3f else .7f), contentAlignment = Alignment.Center) {
+                            if (tiempo && !f.hecha) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                // ▶ empieza a contar; ■ para y apunta los segundos aguantados; ✓ apunta lo escrito a mano
+                                Box(
+                                    Modifier.size(34.dp).vidrio(CircleShape, resaltado = cuentaAqui == i).clickable {
+                                        if (cuentaAqui == i) {
+                                            f.reps = segundos.toString(); f.hecha = true; corriendo = -1
+                                            guardar(i)
+                                            finDescanso = System.currentTimeMillis() + b.descanso * 1000L; avisado = false
+                                            if (filas[bi]!!.all { it.hecha } && bi < bloques.lastIndex) actual = bi + 1
+                                        } else { corriendo = orden(bi, i); inicioCuenta = System.currentTimeMillis(); pitado = false }
+                                    },
+                                    contentAlignment = Alignment.Center,
+                                ) { Text(if (cuentaAqui == i) "■" else "▶", style = t.tituloTarjeta, color = c.texto, textAlign = TextAlign.Center) }
+                                if (cuentaAqui != i) Box(
+                                    Modifier.size(34.dp).vidrio(CircleShape).clickable {
+                                        f.hecha = true; guardar(i)
+                                        finDescanso = System.currentTimeMillis() + b.descanso * 1000L; avisado = false
+                                        if (filas[bi]!!.all { it.hecha } && bi < bloques.lastIndex) actual = bi + 1
+                                    },
+                                    contentAlignment = Alignment.Center,
+                                ) { Icono(Ic.CHECK, tamano = 16.dp, color = c.texto3) }
+                            } else Box(
                                 Modifier.size(34.dp).vidrio(CircleShape, resaltado = f.hecha).clickable {
                                     f.hecha = !f.hecha
                                     guardar(i)
@@ -299,6 +333,15 @@ private fun SesionSeries(
                         }
                     }
                 }
+            }
+            if (cuentaAqui != null) item {
+                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
+                    Anillo((segundos.toFloat() / objetivo.coerceAtLeast(1)).coerceIn(0f, 1f), reloj(segundos), "objetivo $objetivo s")
+                }
+                Text(
+                    "Toca ■ al soltar: se apuntan los segundos que aguantaste. Pita al llegar al objetivo.",
+                    style = t.pequeno, color = c.texto3, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
             }
             item {
                 val ultimoKg = filas[bi]!!.maxOfOrNull { it.kg.replace(',', '.').toDoubleOrNull() ?: 0.0 } ?: 0.0
@@ -447,7 +490,7 @@ private fun SesionTiempo(
                         FiguraEjercicio(ej, Modifier.size(if (toca) 64.dp else 44.dp))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(ej.nombre, style = t.tituloTarjeta, color = c.texto)
-                            Text("${b.repsMin} reps${if (ej.porLado) " por lado" else ""}", style = t.pequeno, color = c.texto2)
+                            Text("${if (ej.porTiempo) "${b.repsMin} s" else "${b.repsMin} reps"}${if (ej.porLado) " por lado" else ""}", style = t.pequeno, color = c.texto2)
                         }
                         if (ej.conPeso) {
                             val opciones = if (ej.material == Material.KETTLEBELL) ajustes.kettlebells.sorted() else emptyList()
@@ -599,9 +642,9 @@ private fun Anillo(fraccion: Float, numero: String, rotulo: String, modifier: Mo
             drawArc(c.texto.copy(alpha = .08f), 0f, 360f, false, o, r, style = Stroke(g))
             drawArc(Brush.sweepGradient(listOf(c.acento, c.acento2, c.acento)), -90f, 360f * (1 - fraccion), false, o, r, style = Stroke(g, cap = StrokeCap.Round))
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(numero, style = KcalmaTheme.tipo.numeroGrande, color = c.texto)
-            Text(rotulo, style = KcalmaTheme.tipo.pequeno, color = c.texto2)
+        Column(Modifier.size(150.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(numero, style = KcalmaTheme.tipo.numeroGrande.copy(fontFeatureSettings = "tnum"), color = c.texto, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(rotulo, style = KcalmaTheme.tipo.pequeno, color = c.texto2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }
 }

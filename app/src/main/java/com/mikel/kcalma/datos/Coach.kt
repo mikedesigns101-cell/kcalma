@@ -28,8 +28,9 @@ object Coach {
                 val d = o.optJSONArray("dias") ?: JSONArray()
                 val bloques = (0 until b.length()).mapNotNull { b.optJSONObject(it) }.mapNotNull { x ->
                     val id = idDe(x.optString("ejercicio")).takeIf { it in posibles } ?: return@mapNotNull null
-                    val min = x.optInt("min", 8).coerceIn(1, 60)
-                    BloqueRutina(id, x.optInt("series", 3).coerceIn(1, 10), min, x.optInt("max", min).coerceIn(min, 60), x.optInt("descanso", 90).coerceIn(0, 600))
+                    val tope = if (Ejercicios.porId(id)?.porTiempo == true) 300 else 60
+                    val min = x.optInt("min", 8).coerceIn(1, tope)
+                    BloqueRutina(id, x.optInt("series", 3).coerceIn(1, 10), min, x.optInt("max", min).coerceIn(min, tope), x.optInt("descanso", 90).coerceIn(0, 600))
                 }.distinctBy { it.ejercicio }.take(12)
                 Cambio.Crear(
                     t("nombre").trim().take(30), seccion,

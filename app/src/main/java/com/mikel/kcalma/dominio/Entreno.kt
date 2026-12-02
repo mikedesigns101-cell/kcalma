@@ -40,8 +40,19 @@ data class Ejercicio(
     val salto: Double = 2.5,
     /** Repeticiones por lado (zancadas, remo a una mano…). */
     val porLado: Boolean = false,
+    /** Isométrico (plancha, colgarse…): las «repeticiones» de sus series son segundos. */
+    val porTiempo: Boolean = false,
 ) {
     val conPeso get() = material != Material.CUERPO
+
+    /** Texto de un valor de serie: «45 s» si es por tiempo, «45» si son repeticiones. */
+    fun valor(n: Int) = if (porTiempo) "$n s" else "$n"
+
+    /** Rango de un bloque: «8–10» o «30–60 s»; un solo número si coinciden. */
+    fun rango(min: Int, max: Int) = (if (min == max) "$min" else "$min–$max") + if (porTiempo) " s" else ""
+
+    /** Lo máximo que se deja poner en un bloque (repeticiones o segundos). */
+    val topeReps get() = if (porTiempo) 300 else 50
 }
 
 /** Un ejercicio dentro de una rutina. En EMOM/AMRAP, [repsMin] son las repeticiones de cada vuelta. */
@@ -69,6 +80,10 @@ data class Rutina(
     val trabajo: Int = 20,
     val pausa: Int = 10,
     val rondas: Int = 8,
+    /** Solo en pantalla, no se guarda: segundos por repetición respecto a la estimación base (calibrado con tus sesiones). */
+    val ritmo: Double = 1.0,
+    /** Solo en pantalla: una de las hechas ajustada a tu nivel y tu tiempo (no es una copia editada por el usuario). */
+    val escalada: Boolean = false,
 ) {
     val predefinida get() = id.startsWith("p_")
 
@@ -78,14 +93,30 @@ data class Rutina(
         return p to (ej.flatMap { it.secundarios }.toSet() - p)
     }
 
-    /** Minutos aproximados: ~40 s por serie más el descanso. */
-    fun duracion(): Int = when (formato) {
-        Formato.SERIES -> bloques.sumOf { it.series * (40 + it.descanso) } / 60
-        Formato.INTERVALOS -> ((duracionIntervalos() + 59_999) / 60_000).toInt()
-        // Complex: unos 20 s por ejercicio de cada ronda más el descanso entre rondas
-        Formato.COMPLEJO -> (rondas * bloques.size * 20 + (rondas - 1).coerceAtLeast(0) * pausa + 59) / 60
-        else -> minutos
+    /** Segundos de ejercicio de verdad, sin descansos (en EMOM y AMRAP, todo el tiempo cuenta). */
+    fun segundosTrabajo(): Int = when (formato) {
+        Formato.SERIES -> bloques.sumOf { b -> b.series * Tiempos.segundosSerie(Ejercicios.porId(b.ejercicio), (b.repsMin + b.repsMax) / 2, ritmo) }
+        Formato.INTERVALOS -> rondas * trabajo
+        Formato.COMPLEJO -> rondas * bloques.sumOf { b -> Tiempos.segundosSerie(Ejercicios.porId(b.ejercicio), b.repsMin, ritmo) }
+        else -> minutos * 60
     }
+
+    /** Segundos con los descansos entre series (o entre rondas); el último descanso no cuenta. */
+    fun segundosTotales(): Int = when (formato) {
+        Formato.SERIES -> segundosTrabajo() + bloques.sumOf { it.series * it.descanso } - (bloques.lastOrNull()?.descanso ?: 0)
+        Formato.INTERVALOS -> (duracionIntervalos() / 1000).toInt()
+        Formato.COMPLEJO -> segundosTrabajo() + (rondas - 1).coerceAtLeast(0) * pausa
+        else -> minutos * 60
+    }
+
+    /** Minutos de ejercicio de verdad, sin descansos. */
+    fun minutosEjercicio(): Int = (segundosTrabajo() + 59) / 60
+
+    /** Minutos en total, con descansos. */
+    fun minutosTotales(): Int = (segundosTotales() + 59) / 60
+
+    /** Minutos en total (con descansos). */
+    fun duracion(): Int = minutosTotales()
 
     /** Intervalos: milisegundos totales, con [PREPARACION] al principio y sin descanso tras la última ronda. */
     fun duracionIntervalos(): Long = PREPARACION + rondas * trabajo * 1000L + (rondas - 1).coerceAtLeast(0) * pausa * 1000L

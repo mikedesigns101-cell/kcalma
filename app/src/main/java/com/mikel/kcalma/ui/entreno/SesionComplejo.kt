@@ -176,7 +176,7 @@ internal fun SesionComplejo(
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Text(ej.nombre, style = t.tituloTarjeta, color = if (hecho) c.texto3 else c.texto)
-                        Text("${b.repsMin} reps${if (ej.porLado) " por lado" else ""}", style = t.pequeno, color = c.texto2)
+                        Text("${if (ej.porTiempo) "${b.repsMin} s" else "${b.repsMin} reps"}${if (ej.porLado) " por lado" else ""}", style = t.pequeno, color = c.texto2)
                     }
                     Box(
                         Modifier.size(34.dp).clip(CircleShape).background(if (hecho) c.acento else c.texto.copy(alpha = .08f)),

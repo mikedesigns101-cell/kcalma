@@ -562,6 +562,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onContinuar = continuar,
             onCrear = { pila.add(Destino.EditarRutina(com.mikel.kcalma.dominio.Rutina("", "", seccion, emptyList()))) },
             onKettlebells = { kg -> enBd { entrenos.guardarKettlebells(kg) } },
+            onAjuste = { k, v -> enBd { entrenos.guardarAjuste(k, v) } },
             onBiblioteca = { pila.add(Destino.Biblioteca) },
             onChat = { pila.add(Destino.Chat) },
             entrenador = {

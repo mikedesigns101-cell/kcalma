@@ -286,7 +286,7 @@ object Gemini {
         Tipos y campos:
         - sustituir: ejercicio (el que se quita) y nuevo (el que entra, de los que existen para esa sección).
         - series: ejercicio y series (1-10).
-        - repeticiones: ejercicio, min y max.
+        - repeticiones: ejercicio, min y max (en los ejercicios por tiempo, como la plancha, son segundos).
         - descanso: ejercicio y segundos.
         - anadir: nuevo, series, min y max.
         - quitar: ejercicio.

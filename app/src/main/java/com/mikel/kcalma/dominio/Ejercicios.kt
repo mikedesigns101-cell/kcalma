@@ -207,9 +207,9 @@ object Ejercicios {
             listOf(
                 "Antebrazos en el suelo," to "codos bajo los hombros.",
                 "El cuerpo recto" to "de la cabeza a los talones; aprieta glúteos y abdomen.",
-                "Aguanta respirando normal." to "Las «reps» son segundos.",
+                "Aguanta respirando normal" to "el tiempo que marque la serie.",
             ),
-            "Subir la cadera o dejar que se hunda.", salto = 0.0,
+            "Subir la cadera o dejar que se hunda.", salto = 0.0, porTiempo = true,
         ),
         Ejercicio(
             "crunch", "Crunch abdominal", CUERPO, Patron.CRUNCH, setOf(ABDOMEN), setOf(OBLICUOS),
@@ -367,12 +367,12 @@ object Rutinas {
         Rutina(
             "p_kb_swing", "Swing diario", Seccion.KETTLEBELL,
             listOf(b("kb_swing", 10, 10, 15, 45), b("kb_goblet", 3, 8, 12, 60)),
-            descripcion = "10 × 10 swings y sentadilla goblet",
+            descripcion = "Swings y sentadilla goblet",
         ),
         Rutina(
-            "p_kb_emom", "EMOM 20", Seccion.KETTLEBELL,
+            "p_kb_emom", "EMOM", Seccion.KETTLEBELL,
             listOf(b("kb_swing", 1, 10, 10, 0), b("kb_goblet", 1, 8, 8, 0), b("kb_press", 1, 5, 5, 0), b("kb_remo", 1, 8, 8, 0)),
-            formato = Formato.EMOM, minutos = 20, descripcion = "Cada minuto: swing, goblet, press y remo",
+            formato = Formato.EMOM, minutos = 30, descripcion = "Cada minuto: swing, goblet, press y remo",
         ),
         Rutina(
             "p_kb_complejo", "Complejo de una kettlebell", Seccion.KETTLEBELL,
@@ -381,15 +381,15 @@ object Rutinas {
             descripcion = "Cargada, press, sentadilla y remo sin soltarla",
         ),
         Rutina(
-            "p_kb_amrap", "AMRAP 12", Seccion.KETTLEBELL,
+            "p_kb_amrap", "AMRAP", Seccion.KETTLEBELL,
             listOf(b("kb_swing", 1, 15, 15, 0), b("flexiones", 1, 10, 10, 0), b("kb_zancada", 1, 10, 10, 0)),
-            formato = Formato.AMRAP, minutos = 12, descripcion = "Máximas rondas: swing, flexión, zancada",
+            formato = Formato.AMRAP, minutos = 30, descripcion = "Máximas rondas: swing, flexión, zancada",
         ),
         Rutina(
             "p_kb_tabata", "Tabata de kettlebell", Seccion.KETTLEBELL,
             listOf(b("kb_swing", 1, 0, 0, 0), b("kb_goblet", 1, 0, 0, 0)),
             formato = Formato.INTERVALOS, trabajo = 20, pausa = 10, rondas = 8,
-            descripcion = "20 s a tope, 10 s de descanso, 8 rondas",
+            descripcion = "20 s a tope y 10 s de descanso",
         ),
         Rutina(
             "p_kb_fuerza", "Fuerza con kettlebell", Seccion.KETTLEBELL,
@@ -413,7 +413,7 @@ object Rutinas {
                 b("sentadilla_libre", 4, 15, 25, 60), b("flexiones", 4, 8, 15, 60), b("puente_gluteo", 3, 15, 20, 45),
                 b("crunch", 3, 15, 20, 45), b("plancha", 3, 30, 60, 45),
             ),
-            descripcion = "Solo con tu peso, en 30 minutos",
+            descripcion = "Solo con tu peso",
         ),
     )
 }
