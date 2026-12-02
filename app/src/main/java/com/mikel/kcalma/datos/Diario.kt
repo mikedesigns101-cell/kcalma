@@ -23,7 +23,7 @@ data class Habitual(val id: Long, val nombre: String, val entradas: List<Entrada
  * Datos del usuario (diario.db): lo que come, sus comidas habituales y los productos
  * traídos de Open Food Facts. Cada fila guarda una copia completa del alimento.
  */
-class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario.db", null, 5) {
+class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario.db", null, 6) {
 
     /** Sube cada vez que algo cambia, para que las pantallas vuelvan a leer. */
     private val cambios = MutableStateFlow(0)
@@ -33,7 +33,7 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
         "azucares REAL, saturadas REAL, fibra REAL, sal REAL"
 
     override fun onCreate(bd: SQLiteDatabase) {
-        bd.execSQL("CREATE TABLE entradas (id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, comida INTEGER NOT NULL, gramos REAL, unidad TEXT, cantidad REAL, creado INTEGER, $alimento)")
+        bd.execSQL("CREATE TABLE entradas (id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, comida INTEGER NOT NULL, gramos REAL, unidad TEXT, cantidad REAL, creado INTEGER, planificada INTEGER DEFAULT 0, $alimento)")
         bd.execSQL("CREATE INDEX idx_fecha ON entradas(fecha)")
         bd.execSQL("CREATE TABLE productos (id INTEGER PRIMARY KEY, busca TEXT, $alimento)")
         bd.execSQL("CREATE UNIQUE INDEX idx_producto_codigo ON productos(codigo_barras)")
@@ -42,6 +42,7 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
         crearPlatos(bd)
         crearPreferidos(bd)
         crearComunidad(bd)
+        crearMedidasYFotos(bd)
     }
 
     /** v4: el alimento que el usuario eligió al corregir a la IA, para acertar la próxima vez. */
@@ -53,6 +54,22 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
     private fun crearComunidad(bd: SQLiteDatabase) {
         bd.execSQL("CREATE TABLE IF NOT EXISTS comunidad (id INTEGER PRIMARY KEY, busca TEXT, $alimento)")
         bd.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_comunidad_codigo ON comunidad(codigo_barras)")
+    }
+
+    /** v6: medidas del cuerpo (cm) y fotos de progreso (solo el nombre del fichero; la foto vive en filesDir/fotos). */
+    private fun crearMedidasYFotos(bd: SQLiteDatabase) {
+        bd.execSQL("CREATE TABLE IF NOT EXISTS medidas (id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, cintura REAL, cadera REAL, pecho REAL, brazo REAL, muslo REAL)")
+        bd.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_medidas_fecha ON medidas(fecha)")
+        bd.execSQL("CREATE TABLE IF NOT EXISTS fotos (id INTEGER PRIMARY KEY, fecha TEXT NOT NULL, fichero TEXT NOT NULL)")
+    }
+
+    /** v6: entradas planificadas (0 = confirmada). Las filas que ya había quedan como confirmadas. */
+    private fun anadirPlanificada(bd: SQLiteDatabase) {
+        val existe = bd.rawQuery("PRAGMA table_info(entradas)", null).use { c ->
+            generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == "planificada" }
+        }
+        if (!existe) bd.execSQL("ALTER TABLE entradas ADD COLUMN planificada INTEGER DEFAULT 0")
+        bd.execSQL("UPDATE entradas SET planificada = 0 WHERE planificada IS NULL")
     }
 
     /** v3: platos caseros (la olla entera y sus raciones). */
@@ -67,6 +84,7 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
         if (antes < 3) crearPlatos(bd)
         if (antes < 4) crearPreferidos(bd)
         if (antes < 5) crearComunidad(bd)
+        if (antes < 6) { anadirPlanificada(bd); crearMedidasYFotos(bd) }
     }
 
     /** v2: lo ya apuntado con genéricos de BEDCA que tenían datos erróneos (ver datos/scripts/07_correcciones.py). */
@@ -81,7 +99,7 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
 
     // ---------- Copia de seguridad ----------
 
-    private val TABLAS = listOf("entradas", "productos", "habituales", "habitual_items", "platos", "plato_items", "preferidos")
+    private val TABLAS = listOf("entradas", "productos", "habituales", "habitual_items", "platos", "plato_items", "preferidos", "medidas")
 
     /** Todas las tablas en JSON (fila = objeto columna → valor). */
     fun exportar(): org.json.JSONObject {
@@ -111,8 +129,11 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
         bd.beginTransaction()
         try {
             TABLAS.forEach { t ->
+                val filas = o.optJSONArray(t)
+                // Las copias de antes de la 0.10 no traen medidas: las que haya en el móvil se quedan
+                if (filas == null && t == "medidas") return@forEach
                 bd.delete(t, null, null)
-                val filas = o.optJSONArray(t) ?: return@forEach
+                if (filas == null) return@forEach
                 for (i in 0 until filas.length()) {
                     val f = filas.getJSONObject(i)
                     val v = ContentValues()
@@ -133,8 +154,13 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
 
     // ---------- Diario ----------
 
+    /** Solo lo confirmado: es lo que cuenta en totales, widget, recordatorios, amigos y competición. */
     fun entradasDe(fecha: String): Flow<List<Entrada>> =
         cambios.map { leerEntradas("fecha = ?", arrayOf(fecha), "creado") }.flowOn(Dispatchers.IO)
+
+    /** Todo lo del día, también lo planificado, para las listas de Hoy y de cada comida. */
+    fun entradasDelDia(fecha: String): Flow<List<Entrada>> =
+        cambios.map { leerEntradas("fecha = ?", arrayOf(fecha), "creado", incluirPlanificadas = true) }.flowOn(Dispatchers.IO)
 
     /** Totales por día (aaaa-mm-dd) desde [fecha], para Progreso. */
     fun totalesDesde(fecha: String): Flow<Map<String, com.mikel.kcalma.dominio.Nutrientes>> =
@@ -143,10 +169,15 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
                 .mapValues { (_, l) -> l.fold(com.mikel.kcalma.dominio.Nutrientes()) { s, e -> s + e.nutrientes } }
         }.flowOn(Dispatchers.IO)
 
-    fun anadir(fecha: String, comida: ComidaDia, alimento: Alimento, gramos: Double, unidad: Unidad, cantidad: Double) {
+    /** Lo apuntado en una fecha futura se guarda como planificado (ver [com.mikel.kcalma.dominio.Planificadas]). */
+    fun anadir(
+        fecha: String, comida: ComidaDia, alimento: Alimento, gramos: Double, unidad: Unidad, cantidad: Double,
+        planificada: Boolean = com.mikel.kcalma.dominio.Planificadas.esPlan(fecha),
+    ) {
         val v = valores(alimento).apply {
             put("fecha", fecha); put("comida", comida.ordinal); put("gramos", gramos)
             put("unidad", unidad.name); put("cantidad", cantidad); put("creado", System.currentTimeMillis())
+            put("planificada", if (planificada) 1 else 0)
         }
         writableDatabase.insert("entradas", null, v)
         avisar()
@@ -161,6 +192,13 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
     fun actualizar(id: Long, gramos: Double, unidad: Unidad, cantidad: Double) {
         val v = ContentValues().apply { put("gramos", gramos); put("unidad", unidad.name); put("cantidad", cantidad) }
         writableDatabase.update("entradas", v, "id = ?", arrayOf(id.toString()))
+        avisar()
+    }
+
+    /** Confirma las planificadas [ids]: pasan a contar como comidas. */
+    fun confirmar(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        writableDatabase.update("entradas", ContentValues().apply { put("planificada", 0) }, "id IN (${ids.joinToString(",")})", null)
         avisar()
     }
 
@@ -198,7 +236,7 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
     /** Lo apuntado en [comida] el último día anterior a [antesDe] en que se apuntó algo en ella. */
     fun ultimaComida(comida: ComidaDia, antesDe: String): List<Entrada> {
         val fecha = readableDatabase.rawQuery(
-            "SELECT MAX(fecha) FROM entradas WHERE comida = ? AND fecha < ?", arrayOf(comida.ordinal.toString(), antesDe),
+            "SELECT MAX(fecha) FROM entradas WHERE comida = ? AND fecha < ? AND IFNULL(planificada, 0) = 0", arrayOf(comida.ordinal.toString(), antesDe),
         ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null } ?: return emptyList()
         return leerEntradas("comida = ? AND fecha = ?", arrayOf(comida.ordinal.toString(), fecha), "creado")
     }
@@ -214,10 +252,57 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
             .sortedByDescending { it.size }
             .take(limite).map { it.first() }
 
-    private fun leerEntradas(donde: String?, args: Array<String>?, orden: String, limite: Int? = null): List<Entrada> =
-        readableDatabase.query("entradas", null, donde, args, null, null, orden, limite?.toString()).use { c ->
+    /** Por defecto solo confirmadas: así ninguna consulta de totales, recientes o frecuentes cuenta lo planificado. */
+    private fun leerEntradas(donde: String?, args: Array<String>?, orden: String, limite: Int? = null, incluirPlanificadas: Boolean = false): List<Entrada> {
+        val filtro = if (incluirPlanificadas) donde else listOfNotNull(donde, "IFNULL(planificada, 0) = 0").joinToString(" AND ")
+        return readableDatabase.query("entradas", null, filtro, args, null, null, orden, limite?.toString()).use { c ->
             generateSequence { if (c.moveToNext()) c.entrada("fecha") else null }.toList()
         }
+    }
+
+    // ---------- Medidas y fotos ----------
+
+    fun medidas(): Flow<List<com.mikel.kcalma.dominio.Medida>> = cambios.map { leerMedidas() }.flowOn(Dispatchers.IO)
+
+    private fun leerMedidas(): List<com.mikel.kcalma.dominio.Medida> =
+        readableDatabase.query("medidas", null, null, null, null, null, "fecha").use { c ->
+            generateSequence {
+                if (!c.moveToNext()) null else com.mikel.kcalma.dominio.Medida(
+                    c.getLong(c.getColumnIndexOrThrow("id")), c.getString(c.getColumnIndexOrThrow("fecha")),
+                    com.mikel.kcalma.dominio.Zona.entries.mapNotNull { z -> c.d(z.columna)?.let { z to it } }.toMap(),
+                )
+            }.toList()
+        }
+
+    /** Guarda las medidas de [fecha]; si ese día ya había, solo cambia las zonas nuevas. */
+    fun guardarMedidas(fecha: String, nuevas: Map<com.mikel.kcalma.dominio.Zona, Double>) {
+        if (nuevas.isEmpty()) return
+        val previo = leerMedidas().firstOrNull { it.fecha == fecha }
+        val v = ContentValues().apply {
+            put("fecha", fecha)
+            nuevas.forEach { (z, cm) -> put(z.columna, cm) }
+        }
+        if (previo != null) writableDatabase.update("medidas", v, "id = ?", arrayOf(previo.id.toString()))
+        else writableDatabase.insert("medidas", null, v)
+        cambios.value++
+    }
+
+    fun borrarMedidas(id: Long) { writableDatabase.delete("medidas", "id = ?", arrayOf(id.toString())); cambios.value++ }
+
+    fun fotos(): Flow<List<com.mikel.kcalma.dominio.Foto>> = cambios.map {
+        readableDatabase.query("fotos", null, null, null, null, null, "fecha DESC, id DESC").use { c ->
+            generateSequence {
+                if (c.moveToNext()) com.mikel.kcalma.dominio.Foto(c.getLong(c.getColumnIndexOrThrow("id")), c.s("fecha") ?: "", c.s("fichero") ?: "") else null
+            }.toList()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    fun anadirFoto(fecha: String, fichero: String) {
+        writableDatabase.insert("fotos", null, ContentValues().apply { put("fecha", fecha); put("fichero", fichero) })
+        cambios.value++
+    }
+
+    fun borrarFoto(id: Long) { writableDatabase.delete("fotos", "id = ?", arrayOf(id.toString())); cambios.value++ }
 
     // ---------- Comidas habituales ----------
 
@@ -387,6 +472,7 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
         gramos = d("gramos") ?: 0.0,
         unidad = runCatching { Unidad.valueOf(s("unidad") ?: "") }.getOrDefault(Unidad.GRAMOS),
         cantidad = d("cantidad") ?: 0.0,
+        planificada = getColumnIndex("planificada").let { it >= 0 && !isNull(it) && getInt(it) == 1 },
     )
 }
 

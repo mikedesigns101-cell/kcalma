@@ -42,7 +42,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import com.mikel.kcalma.dominio.Planificadas
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -69,11 +71,16 @@ fun PantallaComida(
     onFoto: () -> Unit,
     onMover: (List<Entrada>, ComidaDia) -> Unit,
     onDeshacer: (Entrada) -> Unit,
+    /** Confirma entradas planificadas (pasan a contar). Solo se ofrece cuando el día ya ha llegado. */
+    onConfirmar: ((List<Entrada>) -> Unit)? = null,
+    /** Se está planificando otro día: lo apuntado es plan y los totales son los del plan. */
+    planificando: Boolean = false,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     val contexto = LocalContext.current
-    val total = entradas.fold(Nutrientes()) { s, e -> s + e.nutrientes }
+    val total = if (planificando) Planificadas.totalPlanificado(entradas) else Planificadas.totalComido(entradas)
+    val porConfirmar = Planificadas.soloPlanificadas(entradas)
     var dialogo by rememberSaveable { mutableStateOf(false) }
     // Lo que se va a mover: una entrada o la comida entera
     var mover by remember { mutableStateOf<List<Entrada>?>(null) }
@@ -86,7 +93,7 @@ fun PantallaComida(
     Box(Modifier.fillMaxSize()) {
 
     Column(Modifier.fillMaxSize().fondoKcalma().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
-        BarraSuperior("‹", onAtras, comida.nombre) {
+        BarraSuperior("‹", onAtras, if (planificando) "${comida.nombre} · mañana" else comida.nombre) {
             if (entradas.isNotEmpty()) BotonIcono("⋯", { mover = entradas })
         }
 
@@ -97,7 +104,7 @@ fun PantallaComida(
         ) {
             Column(Modifier.weight(1f)) {
                 Text("${total.kcalInt}", style = t.tituloGrande, color = c.texto)
-                Text("kcal", style = t.pequeno, color = c.texto3)
+                Text(if (planificando) "kcal planificadas" else "kcal", style = t.pequeno, color = c.texto3)
             }
             Text(
                 "P ${total.proteinas.roundToInt()} · H ${total.hidratos.roundToInt()} · G ${total.grasas.roundToInt()}",
@@ -106,10 +113,22 @@ fun PantallaComida(
         }
 
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+            if (onConfirmar != null && !planificando && porConfirmar.isNotEmpty()) item {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp).vidrio(RoundedCornerShape(14.dp)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Planificado: ${Planificadas.totalPlanificado(entradas).kcalInt} kcal sin confirmar", style = t.cuerpo, color = c.texto2,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton({ onConfirmar(porConfirmar) }) { Text("✓ Confirmar todo", style = t.cuerpo, color = c.verde) }
+                }
+            }
             if (entradas.isEmpty()) item {
                 Text("Todavía no has apuntado nada en esta comida.", style = t.cuerpo, color = c.texto3, modifier = Modifier.padding(vertical = 10.dp))
             }
-            items(entradas, key = { "${it.id}/$restauradas" }) { e -> FilaEntrada(e, { onEditar(e) }, { onBorrar(e); borrada = e }, { mover = listOf(e) }) }
+            items(entradas, key = { "${it.id}/$restauradas" }) { e -> FilaEntrada(e, { onEditar(e) }, { onBorrar(e); borrada = e }, { mover = listOf(e) }, onConfirmar?.takeIf { !planificando && e.planificada }?.let { f -> { f(listOf(e)) } }) }
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Accion(Ic.BUSCAR, "Buscar", Modifier.weight(1f), onBuscar)
@@ -208,7 +227,7 @@ private fun OpcionHoja(icono: String, texto: String, activa: Boolean = true, onC
 
 @Suppress("DEPRECATION")
 @Composable
-private fun FilaEntrada(e: Entrada, onEditar: () -> Unit, onBorrar: () -> Unit, onMas: () -> Unit) {
+private fun FilaEntrada(e: Entrada, onEditar: () -> Unit, onBorrar: () -> Unit, onMas: () -> Unit, onConfirmar: (() -> Unit)? = null) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     val estado = rememberSwipeToDismissBoxState(confirmValueChange = {
@@ -232,15 +251,24 @@ private fun FilaEntrada(e: Entrada, onEditar: () -> Unit, onBorrar: () -> Unit, 
                 .clickable(onClick = onEditar).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
+            // Lo planificado sale en gris, con «Planificado» y, si ya es su día, un ✓ para confirmarlo
+            val tenue = if (e.planificada) Modifier.alpha(.55f) else Modifier
+            Column(Modifier.weight(1f).then(tenue)) {
                 Text(e.alimento.nombre, style = t.tituloTarjeta, color = c.texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(e.alimento.subtitulo.ifEmpty { " " }, style = t.pequeno, color = c.texto3, maxLines = 1)
+                Text(
+                    if (e.planificada) listOf("Planificado", e.alimento.subtitulo).filter { it.isNotEmpty() }.joinToString(" · ") else e.alimento.subtitulo.ifEmpty { " " },
+                    style = t.pequeno, color = c.texto3, maxLines = 1,
+                )
             }
             Text(
                 e.etiquetaCantidad, style = t.pequeno, color = c.texto2,
-                modifier = Modifier.padding(horizontal = 10.dp).clip(RoundedCornerShape(8.dp)).background(c.fondo4).padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 10.dp).then(tenue).clip(RoundedCornerShape(8.dp)).background(c.fondo4).padding(horizontal = 8.dp, vertical = 4.dp),
             )
-            Text("${e.nutrientes.kcalInt}", style = t.tituloTarjeta, color = c.texto)
+            Text("${e.nutrientes.kcalInt}", style = t.tituloTarjeta, color = c.texto, modifier = tenue)
+            if (onConfirmar != null) Box(
+                Modifier.padding(start = 10.dp).size(30.dp).clip(RoundedCornerShape(9.dp)).background(c.verde.copy(alpha = .18f)).clickable(onClick = onConfirmar),
+                contentAlignment = Alignment.Center,
+            ) { Text("✓", style = t.cuerpo, color = c.verde) }
             Box(
                 Modifier.padding(start = 10.dp).size(30.dp).clip(RoundedCornerShape(9.dp)).background(c.fondo4).clickable(onClick = onMas),
                 contentAlignment = Alignment.Center,

@@ -65,13 +65,13 @@ fun PantallaRecordatorios(onAtras: () -> Unit) {
     Column(Modifier.fillMaxSize().fondoKcalma().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
         BarraSuperior("‹", onAtras, "Recordatorios")
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("Solo te avisamos si a esa hora aún no has apuntado nada en esa comida. Toca la hora para cambiarla.", style = t.cuerpo, color = c.texto2)
+            Text("Solo te avisamos si a esa hora aún no has apuntado nada en esa comida (si solo tienes lo planificado, te pedimos que lo confirmes). Toca la hora para cambiarla.", style = t.cuerpo, color = c.texto2)
             if (!permiso) Column(Modifier.padding(top = 12.dp)) {
                 Text("Kcalma no tiene permiso para mandarte notificaciones.", style = t.cuerpo, color = c.aviso)
                 if (Build.VERSION.SDK_INT >= 33) BotonPrincipal("Permitir notificaciones", { pedir.launch(Manifest.permission.POST_NOTIFICATIONS) }, Modifier.padding(top = 8.dp))
             }
             val forma = RoundedCornerShape(14.dp)
-            listOf(lista.filter { it.clave != Recordatorios.PESO }, lista.filter { it.clave == Recordatorios.PESO }).forEach { grupo ->
+            listOf(lista.filter { it.clave != Recordatorios.PESO && it.clave != Recordatorios.MEDIDAS }, lista.filter { it.clave == Recordatorios.PESO || it.clave == Recordatorios.MEDIDAS }).forEach { grupo ->
                 Column(Modifier.padding(top = 14.dp).fillMaxWidth().vidrio(forma)) {
                     grupo.forEachIndexed { i, r ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.borde))
@@ -98,7 +98,7 @@ fun PantallaRecordatorios(onAtras: () -> Unit) {
                 }
             }
             Text(
-                "El de pesarte salta los lunes y solo si ese día aún no te has pesado.",
+                "El de pesarte salta los lunes y solo si ese día aún no te has pesado. El de medidas y foto salta el día 1 de cada mes y está apagado hasta que lo enciendas.",
                 style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 10.dp, bottom = 20.dp),
             )
         }

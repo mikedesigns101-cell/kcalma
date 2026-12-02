@@ -2,4 +2,6 @@
 <!-- La clave de IA cifrada no se copia: su llave del Keystore no viaja a otro móvil -->
 <full-backup-content>
     <exclude domain="sharedpref" path="claves.xml" />
+    <!-- Las fotos de progreso se quedan solo en el móvil -->
+    <exclude domain="file" path="fotos/" />
 </full-backup-content>
