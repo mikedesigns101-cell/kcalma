@@ -1,4 +1,22 @@
 {
+ "magdalena": {
+  "6852da1e": {
+   "codigo": "8402001018824",
+   "generico": false,
+   "nombre": "Magdalenas Hacendado",
+   "ratio": 1.0,
+   "t": "2026-12-02"
+  }
+ },
+ "natillas": {
+  "6852da1e": {
+   "codigo": "8480000223111",
+   "generico": false,
+   "nombre": "Natillas Proteínas  Sabor Vainilla",
+   "ratio": 1.25,
+   "t": "2026-12-02"
+  }
+ },
  "pan integral": {
   "2d7ff336": {
    "codigo": null,
