@@ -343,6 +343,31 @@ object Gemini {
         }) { it.first.take(80) }
     }
 
+    // ---------- Antojos ----------
+
+    private val INSTRUCCIONES_ANTOJO = """
+        Eres un entrenador amable que ayuda a alguien con un antojo, en español de España y tuteando. Tono cálido, sin culpas
+        ni reproches, sin consejos médicos ni diagnósticos. Propón 3 o 4 acciones prácticas con base en la investigación sobre
+        antojos (esperar 10-15 minutos o «surfear» el antojo, beber agua, café o té, comer algo con proteína o fibra, andar
+        5 minutos, quitar la comida de la vista, comer despacio y servido en un plato, y dormir o el estrés si es de noche).
+        Elige y adapta las que mejor encajen con el tipo, la intensidad, la hora y lo que ha comido hoy. titulo: máximo 8
+        palabras. texto: una o dos frases cortas. No des cifras de kcal ni cantidades de comida: eso lo calcula la app.
+    """.trimIndent()
+
+    private val ESQUEMA_ANTOJO = JSONObject(
+        """{"type":"OBJECT","properties":{"acciones":{"type":"ARRAY","items":{"type":"OBJECT","properties":{"titulo":{"type":"STRING"},"texto":{"type":"STRING"}},"required":["titulo","texto"]}}},"required":["acciones"]}"""
+    )
+
+    /** Acciones para un antojo redactadas por la IA; el código las valida antes de enseñarlas. */
+    suspend fun antojo(clave: String, peticion: String): Respuesta<List<com.mikel.kcalma.dominio.Antojo.Accion>> = withContext(Dispatchers.IO) {
+        val contenido = JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", peticion))))
+        cadena(MODELOS, clave, contenido, INSTRUCCIONES_ANTOJO, ESQUEMA_ANTOJO, 0.7, { r ->
+            val l = JSONObject(texto(r)).getJSONArray("acciones")
+            val todas = (0 until l.length()).map { l.getJSONObject(it) }.map { com.mikel.kcalma.dominio.Antojo.Accion(it.optString("titulo"), it.optString("texto")) }
+            com.mikel.kcalma.dominio.Antojo.validar(todas) ?: error("acciones no válidas")
+        }) { l -> l.joinToString { it.titulo } }
+    }
+
     /** Junta el texto de todas las partes que no son razonamiento y quita un posible ```json. */
     private fun texto(respuesta: JSONObject): String {
         val partes = respuesta.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
