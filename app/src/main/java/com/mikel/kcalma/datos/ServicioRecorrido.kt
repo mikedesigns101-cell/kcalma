@@ -34,8 +34,12 @@ import kotlinx.coroutines.runBlocking
 
 /** Lo que se ve en directo mientras se graba una actividad. La pantalla lo lee; el servicio lo escribe. */
 object Grabacion {
-    /** [senal]: el último punto del GPS llegó hace poco y con buena precisión. */
-    data class EnDirecto(val recorrido: Recorrido, val puntos: List<PuntoGps>, val senal: Boolean)
+    /**
+     * [senal]: el último punto del GPS llegó hace poco y con buena precisión.
+     * [posicion]: dónde está ahora el usuario según el móvil (GPS o red), aunque aún no valga para el recorrido;
+     * es la que se pinta como punto azul, con su margen de error.
+     */
+    data class EnDirecto(val recorrido: Recorrido, val puntos: List<PuntoGps>, val senal: Boolean, val posicion: PuntoGps? = null)
 
     val estado = MutableStateFlow<EnDirecto?>(null)
     /** La última actividad terminada desde el servicio (también desde la notificación). */
@@ -60,6 +64,8 @@ class ServicioRecorrido : Service() {
         /** Cada cuánto pide un punto al GPS (ms) y a partir de cuántos metros. */
         private const val CADA_MS = 2000L
         private const val CADA_M = 5f
+        /** Margen de error máximo (m) de una posición para pintarla en el mapa; para el recorrido se pide mucho menos. */
+        private const val POSICION_MAX = 150f
 
         fun hayPermiso(c: Context) =
             ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -93,6 +99,7 @@ class ServicioRecorrido : Service() {
     private var peso = 80.0
     private var escuchando = false
     private var senal = false
+    private var posicion: PuntoGps? = null
     private var ultimoAviso = 0L
     private var ultimoKm = ""
 
@@ -103,6 +110,27 @@ class ServicioRecorrido : Service() {
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
         override fun onProviderEnabled(provider: String) {}
         override fun onProviderDisabled(provider: String) { senal = false; publicar(); avisar(true) }
+    }
+
+    /** Ubicación por red (wifi y antenas): llega al instante y sirve para pintar dónde estás mientras el GPS afina. Nunca entra en el recorrido. */
+    private val oyenteRed = object : LocationListener {
+        override fun onLocationChanged(l: Location) = posicionNueva(l)
+        @Deprecated("Deprecated in Java")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        override fun onProviderEnabled(provider: String) {}
+        override fun onProviderDisabled(provider: String) {}
+    }
+
+    /** Guarda [l] como posición a pintar si es mejor o más reciente que la que hay. */
+    private fun posicionNueva(l: Location, publicarYa: Boolean = true) {
+        val precision = if (l.hasAccuracy()) l.accuracy else 999f
+        if (precision > POSICION_MAX) return
+        val p = PuntoGps(System.currentTimeMillis(), l.latitude, l.longitude, null, precision)
+        val antes = posicion
+        // Una de red no pisa a una de GPS más precisa y reciente
+        if (antes != null && precision > antes.precision && p.t - antes.t < 15_000) return
+        posicion = p
+        if (publicarYa) publicar()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -165,17 +193,30 @@ class ServicioRecorrido : Service() {
         escuchando = runCatching {
             gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, CADA_MS, CADA_M, oyente, hilo.looper); true
         }.onFailure { Registro.error("Actividad GPS: pedir puntos", it) }.getOrDefault(false)
+        // Para pintar ya dónde estás: la última posición que conoce el móvil y, mientras el GPS afina, la de la red
+        runCatching {
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).mapNotNull { gps.getLastKnownLocation(it) }
+                .filter { System.currentTimeMillis() - it.time < 10 * 60_000 }.minByOrNull { if (it.hasAccuracy()) it.accuracy else 999f }
+                ?.let { posicionNueva(it) }
+        }
+        runCatching {
+            if (gps.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+                gps.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 0f, oyenteRed, hilo.looper)
+        }
     }
 
     private fun dejar() {
         runCatching { gps.removeUpdates(oyente) }
+        runCatching { gps.removeUpdates(oyenteRed) }
         escuchando = false
         senal = false
     }
 
     private fun punto(l: Location) {
         val r = rec ?: return
-        if (r.enPausa) return
+        // Cualquier posición razonable mueve el punto azul, aunque no valga para el recorrido
+        posicionNueva(l, publicarYa = false)
+        if (r.enPausa) { publicar(); return }
         val ahora = System.currentTimeMillis()
         val p = PuntoGps(
             ahora, l.latitude, l.longitude, if (l.hasAltitude()) l.altitude else null,
@@ -226,7 +267,7 @@ class ServicioRecorrido : Service() {
 
     private fun publicar() {
         val r = rec ?: return
-        Grabacion.estado.value = Grabacion.EnDirecto(r.copy(metros = metros), puntos.toList(), senal)
+        Grabacion.estado.value = Grabacion.EnDirecto(r.copy(metros = metros), puntos.toList(), senal, posicion ?: puntos.lastOrNull())
     }
 
     // ---------- Notificación fija: tiempo (cronómetro del sistema), km y botones Pausa / Terminar ----------

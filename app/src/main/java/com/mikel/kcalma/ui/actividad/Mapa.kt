@@ -48,6 +48,7 @@ const val ATRIBUCION_MAPA = "© OpenMapTiles © OpenStreetMap"
 private const val FUENTE_LINEA = "kc-recorrido"
 private const val FUENTE_INICIO = "kc-inicio"
 private const val FUENTE_ACTUAL = "kc-actual"
+private const val FUENTE_MARGEN = "kc-margen"
 
 /** "rgba(r,g,b,a)" para los estilos de MapLibre, sacado de un color del tema. */
 internal fun rgba(c: Color) = "rgba(${(c.red * 255).toInt()},${(c.green * 255).toInt()},${(c.blue * 255).toInt()},${c.alpha})"
@@ -84,7 +85,11 @@ private fun nuevoMapa(c: Context, interactivo: Boolean): MapView {
  * Sin red se ve el dibujo sobre el fondo vacío. La atribución de OpenStreetMap siempre se ve.
  */
 @Composable
-fun MapaRecorrido(puntos: List<PuntoGps>, modifier: Modifier = Modifier, seguir: Boolean = false, interactivo: Boolean = true) {
+fun MapaRecorrido(
+    puntos: List<PuntoGps>, modifier: Modifier = Modifier, seguir: Boolean = false, interactivo: Boolean = true,
+    /** Dónde está ahora el usuario (punto azul con su margen de error); si es null, el último punto del recorrido. */
+    posicion: PuntoGps? = null,
+) {
     val c = KcalmaTheme.colores
     val contexto = LocalContext.current
     val ciclo = LocalLifecycleOwner.current.lifecycle
@@ -103,6 +108,7 @@ fun MapaRecorrido(puntos: List<PuntoGps>, modifier: Modifier = Modifier, seguir:
         s.addSource(GeoJsonSource(FUENTE_LINEA, GeoJsonOptions().withLineMetrics(true)))
         s.addSource(GeoJsonSource(FUENTE_INICIO))
         s.addSource(GeoJsonSource(FUENTE_ACTUAL))
+        s.addSource(GeoJsonSource(FUENTE_MARGEN))
         s.addLayer(
             LineLayer("kc-linea", FUENTE_LINEA).withProperties(
                 PropertyFactory.lineWidth(5f),
@@ -119,6 +125,13 @@ fun MapaRecorrido(puntos: List<PuntoGps>, modifier: Modifier = Modifier, seguir:
         s.addLayer(
             CircleLayer("kc-inicio", FUENTE_INICIO).withProperties(
                 PropertyFactory.circleRadius(5f), PropertyFactory.circleColor(verde),
+            )
+        )
+        // Margen de error de la posición, como un círculo transparente debajo del punto
+        s.addLayer(
+            CircleLayer("kc-margen", FUENTE_MARGEN).withProperties(
+                PropertyFactory.circleColor(acento), PropertyFactory.circleOpacity(.18f),
+                PropertyFactory.circleStrokeColor(acento), PropertyFactory.circleStrokeOpacity(.45f), PropertyFactory.circleStrokeWidth(1f),
             )
         )
         s.addLayer(
@@ -172,14 +185,25 @@ fun MapaRecorrido(puntos: List<PuntoGps>, modifier: Modifier = Modifier, seguir:
     }
 
     var encuadrado by remember { mutableStateOf(false) }
-    LaunchedEffect(puntos, estilo) {
+    LaunchedEffect(puntos, posicion, estilo) {
         val s = estilo ?: return@LaunchedEffect
         val m = mapa ?: return@LaunchedEffect
         runCatching {
             s.getSourceAs<GeoJsonSource>(FUENTE_LINEA)?.setGeoJson(geojsonLinea(puntos))
             s.getSourceAs<GeoJsonSource>(FUENTE_INICIO)?.setGeoJson(geojsonPunto(puntos.firstOrNull()))
-            s.getSourceAs<GeoJsonSource>(FUENTE_ACTUAL)?.setGeoJson(geojsonPunto(if (seguir) puntos.lastOrNull() else puntos.lastOrNull().takeIf { puntos.size > 1 }))
-            val ultimo = puntos.lastOrNull() ?: return@runCatching
+            val aqui = if (seguir) posicion ?: puntos.lastOrNull() else puntos.lastOrNull().takeIf { puntos.size > 1 }
+            s.getSourceAs<GeoJsonSource>(FUENTE_ACTUAL)?.setGeoJson(geojsonPunto(aqui))
+            // El círculo del margen: su radio en píxeles crece con el zoom (metros por píxel de MapLibre, teselas de 512)
+            s.getSourceAs<GeoJsonSource>(FUENTE_MARGEN)?.setGeoJson(geojsonPunto(aqui.takeIf { seguir }))
+            if (seguir && aqui != null) {
+                val porPixel0 = 78271.517 * Math.cos(Math.toRadians(aqui.lat))
+                val metros = aqui.precision.coerceIn(3f, 150f).toDouble()
+                s.getLayerAs<CircleLayer>("kc-margen")?.setProperties(PropertyFactory.circleRadius(
+                    Expression.interpolate(Expression.exponential(2), Expression.zoom(),
+                        Expression.stop(0, metros / porPixel0), Expression.stop(22, metros / porPixel0 * Math.pow(2.0, 22.0))),
+                ))
+            }
+            val ultimo = (if (seguir) aqui else puntos.lastOrNull()) ?: return@runCatching
             val distintos = puntos.map { it.lat to it.lon }.distinct().size
             when {
                 seguir -> m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(ultimo.lat, ultimo.lon), 16.0), 600)

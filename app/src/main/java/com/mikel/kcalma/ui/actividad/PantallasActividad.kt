@@ -385,7 +385,7 @@ private fun PantallaEnDirecto(perfil: Perfil, onCerrar: () -> Unit, onTerminada:
     Column(Modifier.fillMaxSize().fondoKcalma().statusBarsPadding().navigationBarsPadding().padding(horizontal = MARGEN)) {
         BarraSuperior("✕", onCerrar, if (r == null) "Preparando el GPS…" else "${tipo.enCurso} · ${Recorridos.tiempo(segundos)}")
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(22.dp)).vidrio(RoundedCornerShape(22.dp))) {
-            MapaRecorrido(d?.puntos.orEmpty(), Modifier.fillMaxSize(), seguir = true)
+            MapaRecorrido(d?.puntos.orEmpty(), Modifier.fillMaxSize(), seguir = true, posicion = d?.posicion)
             val mensaje = when {
                 r == null -> null
                 r.enPausa -> "En pausa"
