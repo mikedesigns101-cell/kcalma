@@ -130,6 +130,7 @@ private sealed interface Destino {
     data object Propuesta : Destino
     data object Chat : Destino
     data object Antojo : Destino
+    data class Movilidad(val sesion: com.mikel.kcalma.dominio.SesionMov, val base: com.mikel.kcalma.dominio.EstadoMov) : Destino
 }
 
 @Composable
@@ -137,6 +138,16 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     val pila = remember { mutableStateListOf<Destino>() }
+    // Movilidad: sus propias SharedPreferences; no cuenta como entreno
+    val movAlmacen = remember { com.mikel.kcalma.datos.AlmacenMovilidad(contexto) }
+    var movEstado by remember { mutableStateOf(movAlmacen.leer()) }
+    var movDias by remember { mutableStateOf(movAlmacen.dias()) }
+    var verMovilidad by rememberSaveable { mutableStateOf(false) }
+    val empezarMov: () -> Unit = {
+        val dia = LocalDate.now()
+        val base = com.mikel.kcalma.dominio.Movilidad.alEmpezar(movEstado, dia)
+        pila.add(Destino.Movilidad(com.mikel.kcalma.dominio.Movilidad.sesion(base.nivel, dia), base))
+    }
     val hoy = remember { LocalDate.now().toString() }
     // Día que se está viendo o editando: hoy, salvo que se haya abierto un día del historial
     var diaPasado by rememberSaveable { mutableStateOf<String?>(null) }
@@ -518,6 +529,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         Destino.Propuesta -> "Propuesta del entrenador"
         Destino.Chat -> "Chat con el entrenador"
         Destino.Antojo -> "Tengo un antojo"
+        is Destino.Movilidad -> "Movilidad guiada"
     }
     if (informePerfil) HojaInforme(TipoEnvio.FALLO, "Desde Perfil", "Perfil", "") { informePerfil = false }
     CompositionLocalProvider(LocalAccionesMas provides accionesMas) {
@@ -561,6 +573,9 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             },
             onPestana = cambiarPestana,
             onCamara = { pila.add(Destino.Foto(ComidaDia.segunHora(LocalTime.now().hour))) },
+            enMovilidad = verMovilidad,
+            onMovilidad = { verMovilidad = it },
+            movilidad = { com.mikel.kcalma.ui.entreno.ContenidoMovilidad(movEstado, movDias, empezarMov) },
         ) else if (pestana == Pestana.PERFIL) PantallaPerfil(
             perfil = perfil,
             pesos = pesos,
@@ -643,6 +658,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             entreno = if (com.mikel.kcalma.ui.entreno.hayEntrenoHoy(rutinas, sesionesE)) {
                 { com.mikel.kcalma.ui.entreno.TarjetaEntrenoHoy(rutinas, sesionesE, abrirRutina, { empezar(it) }, continuar, mapa = false) }
             } else null,
+            movilidad = { com.mikel.kcalma.ui.entreno.TarjetaMovilidadHoy(movEstado, movDias, empezarMov) },
             ideas = ideasHoy,
             tituloIdeas = "Ideas para ${if (proxima == ComidaDia.MEDIA_MANANA) "" else "la "}${proxima.nombre.lowercase()}",
             onIdea = { pila.add(Destino.VerIdea(it, proxima)) },
@@ -676,6 +692,18 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                         onOcultar = { actualizador.ocultar(v); nueva = null },
                     )
                 }
+            },
+        )
+        is Destino.Movilidad -> com.mikel.kcalma.ui.entreno.PantallaMovilidad(
+            sesion = d.sesion, base = d.base,
+            onSalir = { pila.remove(d) },
+            onGuardar = { v ->
+                val dia = LocalDate.now()
+                val nuevo = com.mikel.kcalma.dominio.Movilidad.alTerminar(d.base, v, dia)
+                movAlmacen.guardar(nuevo, dia)
+                movEstado = nuevo; movDias = movAlmacen.dias()
+                pila.remove(d)
+                aviso("Movilidad guardada")
             },
         )
         is Destino.Rutina -> {
