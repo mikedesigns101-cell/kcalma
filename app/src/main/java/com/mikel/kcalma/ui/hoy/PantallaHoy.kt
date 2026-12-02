@@ -119,6 +119,8 @@ fun PantallaHoy(
     onAvisos: () -> Unit = {},
     /** Tarjeta del entreno de hoy (solo si toca o hay uno a medias). */
     entreno: (@Composable () -> Unit)? = null,
+    /** Tarjeta «Movilidad de hoy». */
+    movilidad: (@Composable () -> Unit)? = null,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -168,6 +170,7 @@ fun PantallaHoy(
             }
             item { Box(lateral.entrada(2)) { FilaMacros(macros) } }
             if (entreno != null) item { Box(lateral.padding(bottom = 9.dp)) { entreno() } }
+            if (movilidad != null) item { Box(lateral.padding(bottom = 9.dp)) { movilidad() } }
             if (tarjeta != null) item { Box(lateral) { tarjeta() } }
             itemsIndexed(ComidaDia.entries.chunked(2)) { i, par ->
                 Row(lateral.entrada(3 + i).padding(bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {

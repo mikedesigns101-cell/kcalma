@@ -84,6 +84,10 @@ fun PantallaEntreno(
     entrenador: @Composable () -> Unit,
     onPestana: (Pestana) -> Unit,
     onCamara: () -> Unit,
+    /** Chip «Movilidad»: si está activo se enseña [movilidad] en lugar de las rutinas. */
+    enMovilidad: Boolean = false,
+    onMovilidad: (Boolean) -> Unit = {},
+    movilidad: (@Composable () -> Unit)? = null,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -100,9 +104,13 @@ fun PantallaEntreno(
             }
             item {
                 Box(lateral) {
-                    Segmentado(Seccion.entries.map { it.nombre }, seccion.ordinal) { onSeccion(Seccion.entries[it]) }
+                    Segmentado(
+                        Seccion.entries.map { it.nombre } + (if (movilidad != null) listOf("Movilidad") else emptyList()),
+                        if (enMovilidad && movilidad != null) Seccion.entries.size else seccion.ordinal,
+                    ) { if (it >= Seccion.entries.size) onMovilidad(true) else { onMovilidad(false); onSeccion(Seccion.entries[it]) } }
                 }
             }
+            if (enMovilidad && movilidad != null) item { Box(lateral.padding(top = 4.dp)) { movilidad() } } else {
             item { Semana(rutinas, sesiones, lateral.padding(top = 4.dp, bottom = 12.dp)) }
             item {
                 Box(lateral.entrada(0)) {
@@ -151,6 +159,7 @@ fun PantallaEntreno(
             if (ultimas.isNotEmpty()) {
                 item { Rotulo("Últimos entrenos", lateral) }
                 items(ultimas, key = { "s${it.id}" }) { s -> FilaSesion(s, lateral) }
+            }
             }
         }
         BarraInferior(Modifier.align(Alignment.BottomCenter), Pestana.ENTRENO, onPestana, onCamara)
