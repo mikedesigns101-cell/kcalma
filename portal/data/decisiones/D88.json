@@ -1,0 +1,14 @@
+{
+  "id": "D88",
+  "estado": "decidida",
+  "fecha": "2026-12-02T18:30+01:00",
+  "fechaRespuesta": "2026-12-02T18:30+01:00",
+  "pregunta": "¿Se puede compartir una actividad con otras personas?",
+  "opciones": [
+    "No, solo en el móvil",
+    "Km y tiempo sin mapa",
+    "Tarjeta que el usuario comparte con quien quiera"
+  ],
+  "respuesta": "Sí: al terminar se hace una tarjeta imagen y el usuario elige con quién la comparte (WhatsApp, Instagram, el grupo…). Elige si sale el mapa o solo el dibujo del recorrido sin calles, y qué datos se ven (km, tiempo, ritmo, tramos, desnivel). Los recorridos se guardan solo en el móvil.",
+  "porque": "Lo pidió Mikel el 02/12/2026: «tú decides a quién se lo compartes… o solo el dibujo, no hace falta enseñar dónde vives»."
+}

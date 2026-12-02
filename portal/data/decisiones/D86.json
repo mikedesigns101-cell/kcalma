@@ -1,0 +1,13 @@
+{
+  "id": "D86",
+  "estado": "decidida",
+  "fecha": "2026-12-02T18:30+01:00",
+  "fechaRespuesta": "2026-12-02T18:30+01:00",
+  "pregunta": "¿Qué mapa usan las caminatas, carreras y salidas en bici?",
+  "opciones": [
+    "Mapa libre (MapLibre con OpenStreetMap), sin cuentas",
+    "Google Maps con clave y cuenta de Google Cloud"
+  ],
+  "respuesta": "Mapa libre: MapLibre con los mapas de OpenFreeMap (OpenStreetMap). Gratis, sin clave, sin registro y sin cuenta de Google. Se pone en el mapa la atribución «© OpenMapTiles © OpenStreetMap».",
+  "porque": "Mikel eligió la opción recomendada el 02/12/2026. Comprobado en openfreemap.org: sin límites de uso, sin claves y sin registro."
+}

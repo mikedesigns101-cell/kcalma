@@ -1,0 +1,14 @@
+{
+  "id": "D87",
+  "estado": "decidida",
+  "fecha": "2026-12-02T18:30+01:00",
+  "fechaRespuesta": "2026-12-02T18:30+01:00",
+  "pregunta": "¿Las calorías de una actividad suman a lo que se puede comer y cuentan en Amigos?",
+  "opciones": [
+    "Suman sin contar doble los pasos",
+    "Solo informativas",
+    "En Amigos: correr, bici y HIIT desde 20 min / todo / nada"
+  ],
+  "respuesta": "Las kcal de caminar, correr, bici y HIIT se suman al «Ejercicio» de Hoy sin contar otra vez los pasos de esa caminata. En Amigos cuentan como entreno correr, bici y HIIT de 20 minutos o más; caminar no, porque ya cuenta en los pasos.",
+  "porque": "Mikel eligió las opciones recomendadas el 02/12/2026."
+}
