@@ -82,6 +82,8 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0")
     // CameraX necesita ListenableFuture; Health Connect trae la versión vacía y la tapa
     implementation("com.google.guava:guava:33.3.1-android")
+    // Mapa de las actividades con GPS: MapLibre con los mapas libres de OpenFreeMap (D86), sin clave ni cuenta
+    implementation("org.maplibre.gl:android-sdk:13.8.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
