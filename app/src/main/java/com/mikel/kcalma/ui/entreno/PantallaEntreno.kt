@@ -64,11 +64,15 @@ fun rutinaDeHoy(rutinas: List<Rutina>, sesiones: List<Sesion>, hoy: LocalDate = 
 /** "55 min" o "1 h 10 min". */
 internal fun minutos(m: Int) = if (m < 60) "$m min" else "${m / 60} h${if (m % 60 > 0) " ${m % 60} min" else ""}"
 
-/** «30 min de ejercicio · 44 en total»: los minutos de ejercicio no cuentan los descansos. */
+/**
+ * Series: «31 min · 11 de esfuerzo» (lo que dura la sesión de verdad y cuánto de eso es esfuerzo).
+ * Por tiempo (EMOM, AMRAP, intervalos, Complex): «20 min de trabajo · 26 en total».
+ */
 internal fun tiempoRutina(r: Rutina): String {
     val e = r.minutosEjercicio()
     val total = r.minutosTotales()
-    return "${minutos(e)} de ejercicio" + if (total > e) " · ${minutos(total).removeSuffix(" min")} en total" else ""
+    return if (r.formato == Formato.SERIES) "${minutos(total)} · $e de esfuerzo"
+    else "${minutos(e)} de trabajo" + if (total > e) " · ${minutos(total).removeSuffix(" min")} en total" else ""
 }
 
 internal fun detalleRutina(r: Rutina): String = when (r.formato) {
@@ -369,7 +373,7 @@ private fun NivelYTiempo(ajustes: AjustesEntreno, rutinas: List<Rutina>, sesione
         Text("¿CUÁNTO TIEMPO TIENES?", style = t.etiqueta, color = c.texto3, modifier = Modifier.padding(start = 2.dp, top = 12.dp, bottom = 8.dp))
         Segmentado(Tiempos.MINUTOS.map { "$it min" }, Tiempos.MINUTOS.indexOf(ajustes.minutos).coerceAtLeast(0)) { onAjuste("minutos", Tiempos.MINUTOS[it].toString()) }
         Text(
-            "Son minutos de ejercicio de verdad, sin contar los descansos. Las rutinas hechas se ajustan a ellos; las tuyas no.",
+            "Es lo que dura la sesión de verdad, con descansos y medido con tu ritmo. Las rutinas hechas se ajustan; las tuyas no.",
             style = t.pequeno, color = c.texto3, modifier = Modifier.padding(start = 2.dp, top = 6.dp),
         )
     }

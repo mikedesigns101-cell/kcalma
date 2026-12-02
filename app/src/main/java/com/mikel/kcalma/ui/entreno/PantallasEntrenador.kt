@@ -221,13 +221,17 @@ private val SUGERENCIAS = listOf("¿Cómo voy este mes?", "Me molesta el hombro,
 fun PantallaChat(
     mensajes: List<MensajeChat>, pensando: Boolean, error: String?, rutinas: List<Rutina>,
     onAtras: () -> Unit, onEnviar: (String) -> Unit, onCambio: (Int, Boolean) -> Unit,
+    /** Respuesta que va llegando, para enseñarla mientras se escribe. */
+    parcial: String? = null,
+    /** Aviso mientras espera («Reintentando…»). */
+    estado: String? = null,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     val contexto = LocalContext.current
     var texto by rememberSaveable { mutableStateOf("") }
     val lista = rememberLazyListState()
-    LaunchedEffect(mensajes.size, pensando) { if (mensajes.isNotEmpty()) lista.animateScrollToItem(mensajes.size) }
+    LaunchedEffect(mensajes.size, pensando, parcial?.length?.div(80)) { if (mensajes.isNotEmpty()) lista.animateScrollToItem(mensajes.size) }
     val dictar = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { texto = (texto + " " + it).trim().take(400) }
     }
@@ -259,7 +263,11 @@ fun PantallaChat(
                 }
             }
             item {
-                if (pensando) Text("Pensando…", style = t.pequeno, color = c.texto3, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+                if (pensando && !parcial.isNullOrBlank()) Text(
+                    parcial, style = t.cuerpo, color = c.texto,
+                    modifier = Modifier.padding(bottom = 8.dp).widthIn(max = 300.dp).vidrio(RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+                )
+                else if (pensando) Text(estado ?: "Pensando…", style = t.pequeno, color = c.texto3, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                 else if (error != null) Text(error, style = t.pequeno, color = c.rojo, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
             }
         }

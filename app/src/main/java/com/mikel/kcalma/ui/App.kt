@@ -285,11 +285,16 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     val chat = remember { mutableStateListOf<MensajeChat>() }
     var pensando by remember { mutableStateOf(false) }
     var errorChat by remember { mutableStateOf<String?>(null) }
+    // Respuesta del entrenador que va llegando y aviso mientras espera
+    var parcialChat by remember { mutableStateOf<String?>(null) }
+    var estadoChat by remember { mutableStateOf<String?>(null) }
     fun datosEntrenador(): String {
         // Todo calculado aquí: la IA solo lo lee
         val semana = (1..7).mapNotNull { dias[LocalDate.parse(hoy).minusDays(it.toLong()).toString()] }
         val hace4 = pesos.lastOrNull { it.fecha <= LocalDate.parse(hoy).minusDays(28).toString() } ?: pesos.firstOrNull()
         val nutricion = buildString {
+            append("Ahora son las ${LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("H:mm"))}. ")
+            append("Días con comida apuntada en la última semana: ${semana.size} de 7.\n")
             append("Nutrición de hoy: plan de ${plan.kcal + ejercicio} kcal y ${plan.proteinaG} g de proteína; ")
             append("lleva ${comido.kcalInt} kcal y ${comido.proteinas.toInt()} g de proteína.")
             if (semana.isNotEmpty()) append("\nMedia de los últimos ${semana.size} días apuntados: ${semana.sumOf { it.kcal }.toInt() / semana.size} kcal y ${semana.sumOf { it.proteinas }.toInt() / semana.size} g de proteína al día.")
@@ -341,7 +346,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     }
     fun preguntar(texto: String) {
         val clave = claves.gemini() ?: run { pila.add(Destino.Clave); return }
-        chat.add(MensajeChat(true, texto)); pensando = true; errorChat = null
+        chat.add(MensajeChat(true, texto)); pensando = true; errorChat = null; parcialChat = null; estadoChat = null
         // Últimos mensajes, empezando por uno del usuario y sin dos seguidos del mismo lado
         val turnos = mutableListOf<Pair<Boolean, String>>()
         chat.takeLast(12).dropWhile { !it.mio }.forEach { m ->
@@ -353,7 +358,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             if (u != null && u.first == m.mio) turnos[turnos.lastIndex] = u.first to u.second + "\n" + t else turnos.add(m.mio to t)
         }
         alcance.launch {
-            when (val r = Gemini.chat(clave, datosEntrenador(), turnos)) {
+            when (val r = Gemini.chat(clave, datosEntrenador(), turnos, parcial = { parcialChat = it }, estado = { estadoChat = it })) {
                 is Respuesta.Ok -> {
                     val bruto = r.valor.second
                     val cambio = bruto?.let { Coach.cambioDe(it) }?.let { Cambios.validar(it, rutinas) }
@@ -364,7 +369,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 }
                 else -> errorChat = errorIa(r)
             }
-            pensando = false
+            pensando = false; parcialChat = null; estadoChat = null
         }
     }
 
@@ -773,7 +778,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             },
         )
         Destino.Chat -> com.mikel.kcalma.ui.entreno.PantallaChat(
-            mensajes = chat, pensando = pensando, error = errorChat, rutinas = rutinas,
+            mensajes = chat, pensando = pensando, error = errorChat, rutinas = rutinas, parcial = parcialChat, estado = estadoChat,
             onAtras = { pila.remove(d) },
             onEnviar = { preguntar(it) },
             onCambio = { i, aceptar ->

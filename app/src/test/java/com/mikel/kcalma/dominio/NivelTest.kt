@@ -38,15 +38,17 @@ class NivelTest {
         assertTrue(r.minutosTotales() >= r.minutosEjercicio())
     }
 
-    @Test fun `escalado llena los minutos de ejercicio`() {
+    @Test fun `escalado llena los minutos de sesion con descansos`() {
         for (min in Tiempos.MINUTOS) {
             val e = Escalado.escalar(torso, Nivel.INTERMEDIO, min)
             assertTrue(e.escalada)
-            // Cada bloque tiene un tope de series: llena hasta donde se puede, sin pasarse de media serie
-            assertTrue("$min -> ${e.segundosTrabajo()}", e.segundosTrabajo() <= min * 60 + 20)
+            // La sesión entera dura lo elegido, como mucho una serie con su descanso de diferencia
+            assertTrue("$min -> ${e.segundosTotales()}", kotlin.math.abs(e.segundosTotales() - min * 60) <= 200)
+            assertTrue(e.segundosTrabajo() < e.segundosTotales())
         }
+        // 30 minutos de sesión son un entreno normal, no 50 series
+        assertTrue(Escalado.escalar(torso, Nivel.INTERMEDIO, 30).totalSeries in 8..22)
         val a20 = Escalado.escalar(torso, Nivel.INTERMEDIO, 20)
-        assertTrue("20 min: ${a20.segundosTrabajo()}", kotlin.math.abs(a20.segundosTrabajo() - 1200) <= 20)
         assertTrue(Escalado.escalar(torso, Nivel.INTERMEDIO, 45).totalSeries > a20.totalSeries)
     }
 
@@ -62,9 +64,11 @@ class NivelTest {
     @Test fun `escala rondas minutos e intervalos`() {
         val complex = Rutinas.predefinidas.first { it.id == "p_kb_complejo" }
         val c = Escalado.escalar(complex, Nivel.INTERMEDIO, 20)
-        assertTrue("${c.rondas} ${c.segundosTrabajo()}", kotlin.math.abs(c.segundosTrabajo() - 1200) <= 60)
+        // La sesión entera (rondas y descansos) dura lo elegido, con margen de una ronda
+        assertTrue("${c.rondas} ${c.segundosTotales()}", kotlin.math.abs(c.segundosTotales() - 1200) <= 200)
         val tabata = Rutinas.predefinidas.first { it.id == "p_kb_tabata" }
-        assertEquals(60, Escalado.escalar(tabata, Nivel.INTERMEDIO, 20).rondas)
+        // 20 s de trabajo y 10 de descanso: 20 minutos son 40 rondas, no 60
+        assertEquals(40, Escalado.escalar(tabata, Nivel.INTERMEDIO, 20).rondas)
         assertEquals(45, Escalado.escalar(Rutinas.predefinidas.first { it.id == "p_kb_emom" }, Nivel.INTERMEDIO, 45).minutos)
         assertEquals(45, Escalado.escalar(Rutinas.predefinidas.first { it.id == "p_kb_amrap" }, Nivel.INTERMEDIO, 45).minutosEjercicio())
     }

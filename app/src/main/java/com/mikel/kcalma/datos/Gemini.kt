@@ -47,6 +47,17 @@ object Gemini {
         "gemini-flash-latest" to JSONObject().put("thinkingLevel", "low"),
     )
 
+    /**
+     * Entrenador (chat y propuesta). Medido el 02/12/2026 en el emulador con clave gratuita: el alias Flash con razonamiento
+     * mínimo empieza a responder en ~4 s; 3.5 Flash pasó 20-45 s sin escribir nada. Flash Lite queda de reserva.
+     * Como la respuesta sale mientras se escribe, la espera se nota mucho menos.
+     */
+    private val MODELOS_ENTRENADOR = listOf<Pair<String, JSONObject?>>(
+        "gemini-flash-latest" to JSONObject().put("thinkingLevel", "minimal"),
+        "gemini-3.5-flash" to JSONObject().put("thinkingLevel", "minimal"),
+        "gemini-flash-lite-latest" to null,
+    )
+
     private val INSTRUCCIONES = """
         Eres un nutricionista español experto en estimar raciones a partir de fotos. Identifica cada alimento visible
         en el plato y estima su peso en gramos tal como se va a comer (cocinado si está cocinado).
@@ -147,10 +158,22 @@ object Gemini {
     private fun <T> cadena(
         modelos: List<Pair<String, JSONObject?>>, clave: String, contenido: JSONArray,
         instrucciones: String, esquema: JSONObject, temperatura: Double,
-        leer: (JSONObject) -> T, espera: Int = 30000, resumir: (T) -> String,
+        leer: (JSONObject) -> T, espera: Int = 30000,
+        /** Si no es null, la respuesta se pide por partes y se va pasando el texto acumulado. */
+        alTexto: ((String) -> Unit)? = null,
+        /** Avisos para el usuario mientras espera («Reintentando…»). */
+        estado: ((String) -> Unit)? = null,
+        resumir: (T) -> String,
     ): Respuesta<T> {
         var ultimo: Respuesta<T> = Respuesta.Fallo("sin modelo")
-        for ((modelo, razonamiento) in modelos) {
+        modelos.forEachIndexed { indice, (modelo, razonamiento) ->
+            if (indice > 0) estado?.invoke("Probando con otro modelo…")
+            // Saturado (5xx): se reintenta el mismo modelo una vez tras una espera corta. Tiempo agotado: al siguiente
+            for (intento in 0..1) {
+                if (intento > 0) {
+                    estado?.invoke("Google va saturado, reintentando…")
+                    Thread.sleep(1500L + (0..700).random())
+                }
             val cuerpo = JSONObject()
                 .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instrucciones))))
                 .put("contents", contenido)
@@ -160,7 +183,8 @@ object Gemini {
                     .put("responseSchema", esquema)
                     .apply { if (razonamiento != null) put("thinkingConfig", razonamiento) })
             val inicio = System.currentTimeMillis()
-            val r = llamar("$BASE/models/$modelo:generateContent", clave, cuerpo.toString(), espera)
+            val r = if (alTexto != null) llamarPorPartes("$BASE/models/$modelo:streamGenerateContent?alt=sse", clave, cuerpo.toString(), espera, alTexto)
+            else llamar("$BASE/models/$modelo:generateContent", clave, cuerpo.toString(), espera)
             ultimo = when (r) {
                 is Respuesta.Ok -> runCatching { Respuesta.Ok(leer(r.valor)) }.getOrElse {
                     Registro.anotar("Gemini $modelo: respuesta ilegible: ${it.message} · ${r.valor.toString().take(600)}")
@@ -173,8 +197,11 @@ object Gemini {
             }
             val detalle = (ultimo as? Respuesta.Ok)?.valor?.let(resumir) ?: resumen(ultimo)
             Registro.anotar("Gemini $modelo en ${System.currentTimeMillis() - inicio} ms: $detalle")
-            // Saturado, sin cuota, retirado, tiempo agotado…: se prueba el siguiente. Clave mala o sin red: no
-            if (ultimo !is Respuesta.Fallo && ultimo !is Respuesta.Limite) break
+            val reintentable = (ultimo as? Respuesta.Fallo)?.detalle?.startsWith("5") == true
+            if (!reintentable) break
+            }
+            // Bien, clave mala o sin red: se para. Saturado, sin cuota, retirado…: se prueba el siguiente modelo
+            if (ultimo !is Respuesta.Fallo && ultimo !is Respuesta.Limite) return ultimo
         }
         return ultimo
     }
@@ -309,7 +336,12 @@ object Gemini {
     """.trimIndent() + "\n" + REGLAS_CAMBIOS
 
     private val INSTRUCCIONES_CHAT = """
-        Eres el entrenador personal del usuario dentro de la app Kcalma. Responde a su pregunta en 2-5 frases, usando sus datos.
+        Eres el entrenador personal del usuario dentro de la app Kcalma: experto en fuerza, nutrición y hábitos, cercano pero sincero.
+        Responde a su pregunta en 2-5 frases, con sus cifras concretas y un consejo práctico que pueda hacer hoy.
+        Sé honesto: si los datos dicen que va mal o le falta algo, dilo sin rodeos y sin culpas; no digas que va bien si no es así.
+        Ten en cuenta la hora: a primera hora es normal llevar poco comido hoy; para valorar, usa las medias de la semana.
+        Si hay pocos datos (pocos días apuntados o sin entrenos), dilo y pide que apunte más antes de sacar conclusiones.
+        Si pregunta por la semana o el mes, usa las medias y totales, no solo el día de hoy. No des consejos médicos: ante dolor fuerte, que vaya a un profesional.
         Si te pide un cambio en una rutina (o tu respuesta lo recomienda claramente), añade UN cambio en el campo cambio;
         el usuario lo aceptará o no con un botón. Si no hay cambio que hacer, no rellenes ese campo.
         Si te pide una rutina nueva, un plan o que le programes el entreno, rellena rutina_nueva con una rutina completa adaptada a su
@@ -319,12 +351,12 @@ object Gemini {
     """.trimIndent() + "\n" + REGLAS_CAMBIOS
 
     private val ESQUEMA_PROPUESTA = JSONObject("""{"type":"OBJECT","properties":{"resumen":{"type":"STRING"},"cambios":{"type":"ARRAY","items":$CAMBIO},"rutina_nueva":$RUTINA_NUEVA},"required":["resumen","cambios"]}""")
-    private val ESQUEMA_CHAT = JSONObject("""{"type":"OBJECT","properties":{"respuesta":{"type":"STRING"},"cambio":$CAMBIO,"rutina_nueva":$RUTINA_NUEVA},"required":["respuesta"]}""")
+    private val ESQUEMA_CHAT = JSONObject("""{"type":"OBJECT","properties":{"respuesta":{"type":"STRING"},"cambio":$CAMBIO,"rutina_nueva":$RUTINA_NUEVA},"required":["respuesta"],"propertyOrdering":["respuesta","cambio","rutina_nueva"]}""")
 
     /** Propuesta semanal: resumen y cambios sin validar todavía. */
     suspend fun propuesta(clave: String, datos: String): Respuesta<Pair<String, List<JSONObject>>> = withContext(Dispatchers.IO) {
         val contenido = JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", datos))))
-        cadena(MODELOS, clave, contenido, INSTRUCCIONES_PROPUESTA, ESQUEMA_PROPUESTA, 0.4, { r ->
+        cadena(MODELOS_ENTRENADOR, clave, contenido, INSTRUCCIONES_PROPUESTA, ESQUEMA_PROPUESTA, 0.4, { r ->
             val o = JSONObject(texto(r))
             val l = o.optJSONArray("cambios") ?: JSONArray()
             o.optString("resumen") to ((0 until l.length()).map { l.getJSONObject(it) } + listOfNotNull(comoCambio(o.optJSONObject("rutina_nueva"))))
@@ -332,15 +364,45 @@ object Gemini {
     }
 
     /** Chat: [turnos] = (es del usuario, texto) en orden; el último es la pregunta. Devuelve la respuesta y, si lo hay, un cambio sin validar. */
-    suspend fun chat(clave: String, datos: String, turnos: List<Pair<Boolean, String>>): Respuesta<Pair<String, JSONObject?>> = withContext(Dispatchers.IO) {
+    suspend fun chat(
+        clave: String, datos: String, turnos: List<Pair<Boolean, String>>,
+        parcial: (String) -> Unit = {}, estado: (String) -> Unit = {},
+    ): Respuesta<Pair<String, JSONObject?>> = withContext(Dispatchers.IO) {
         val contenido = JSONArray()
         turnos.forEach { (mio, t) ->
             contenido.put(JSONObject().put("role", if (mio) "user" else "model").put("parts", JSONArray().put(JSONObject().put("text", t))))
         }
-        cadena(MODELOS, clave, contenido, INSTRUCCIONES_CHAT + "\n\nDATOS DEL USUARIO (calculados por la app):\n" + datos, ESQUEMA_CHAT, 0.5, { r ->
+        cadena(MODELOS_ENTRENADOR, clave, contenido, INSTRUCCIONES_CHAT + "\n\nDATOS DEL USUARIO (calculados por la app):\n" + datos, ESQUEMA_CHAT, 0.5, { r ->
             val o = JSONObject(texto(r))
             o.getString("respuesta").trim() to (comoCambio(o.optJSONObject("rutina_nueva")) ?: o.optJSONObject("cambio"))
-        }) { it.first.take(80) }
+        }, espera = 20000, alTexto = { acumulado -> respuestaParcial(acumulado)?.let(parcial) }, estado = estado) { it.first.take(80) }
+    }
+
+    /**
+     * El texto de «respuesta» que ya ha llegado de un JSON a medias ({"respuesta":"Hola, mira…). Null si aún no ha empezado.
+     * El esquema pone «respuesta» la primera para que salga antes que el cambio.
+     */
+    internal fun respuestaParcial(json: String): String? {
+        val inicio = Regex("\"respuesta\"\\s*:\\s*\"").find(json) ?: return null
+        val s = StringBuilder()
+        var i = inicio.range.last + 1
+        while (i < json.length) {
+            val ch = json[i]
+            if (ch == '"') break
+            if (ch == '\\') {
+                if (i + 1 >= json.length) break
+                when (val e = json[i + 1]) {
+                    'n' -> s.append('\n'); 't' -> s.append('\t'); '"' -> s.append('"'); '\\' -> s.append('\\'); '/' -> s.append('/')
+                    'u' -> { if (i + 5 >= json.length) break; s.append(json.substring(i + 2, i + 6).toInt(16).toChar()); i += 4 }
+                    else -> s.append(e)
+                }
+                i += 2
+                continue
+            }
+            s.append(ch)
+            i++
+        }
+        return s.toString()
     }
 
     // ---------- Antojos ----------
@@ -419,6 +481,55 @@ object Gemini {
             }
             when (val codigo = c.responseCode) {
                 200 -> Respuesta.Ok(JSONObject(c.inputStream.bufferedReader().use { it.readText() }))
+                400, 401, 403 -> {
+                    val error = c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                    if (error.contains("API_KEY_INVALID") || error.contains("API key not valid") || codigo != 400) Respuesta.ClaveMala
+                    else Respuesta.Fallo("400 " + mensajeError(error))
+                }
+                429 -> Respuesta.Limite
+                else -> Respuesta.Fallo("$codigo " + mensajeError(c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""))
+            }
+        } catch (e: java.net.SocketTimeoutException) {
+            Respuesta.Fallo("tiempo agotado")
+        } catch (e: java.io.IOException) {
+            Respuesta.SinConexion
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /**
+     * Como [llamar], pero la respuesta llega por partes (eventos «data:») y se va pasando el texto acumulado a [alTexto].
+     * Al final devuelve una respuesta con la misma forma que la normal, para leerla igual.
+     */
+    private fun llamarPorPartes(url: String, clave: String, cuerpo: String, espera: Int, alTexto: (String) -> Unit): Respuesta<JSONObject> {
+        val c = URL(url).openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 10000
+            c.readTimeout = espera
+            c.setRequestProperty("x-goog-api-key", clave) // en cabecera, nunca en la URL
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(cuerpo.toByteArray()) }
+            when (val codigo = c.responseCode) {
+                200 -> {
+                    val todo = StringBuilder()
+                    c.inputStream.bufferedReader().useLines { lineas ->
+                        lineas.filter { it.startsWith("data:") }.forEach { linea ->
+                            val o = runCatching { JSONObject(linea.removePrefix("data:").trim()) }.getOrNull() ?: return@forEach
+                            val partes = o.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts") ?: return@forEach
+                            for (k in 0 until partes.length()) {
+                                val p = partes.getJSONObject(k)
+                                if (!p.optBoolean("thought") && p.has("text")) todo.append(p.getString("text"))
+                            }
+                            alTexto(todo.toString())
+                        }
+                    }
+                    if (todo.isEmpty()) Respuesta.Fallo("respuesta vacía")
+                    else Respuesta.Ok(JSONObject().put("candidates", JSONArray().put(JSONObject().put("content",
+                        JSONObject().put("parts", JSONArray().put(JSONObject().put("text", todo.toString())))))))
+                }
                 400, 401, 403 -> {
                     val error = c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
                     if (error.contains("API_KEY_INVALID") || error.contains("API key not valid") || codigo != 400) Respuesta.ClaveMala

@@ -61,7 +61,11 @@ object Calibracion {
     }
 }
 
-/** Ajusta las rutinas hechas al nivel y a los minutos de ejercicio que elige el usuario. Las suyas no se tocan. */
+/**
+ * Ajusta las rutinas hechas al nivel y a los minutos que elige el usuario. Las suyas no se tocan.
+ * Los minutos son lo que dura la sesión de verdad, con descansos (decisión de Mikel, 02/12/2026): 30 minutos de esfuerzo
+ * puro serían unas 75 series, o un tabata de 90 rondas.
+ */
 object Escalado {
     private fun cinco(x: Double) = ((x / 5).roundToInt() * 5).coerceAtLeast(0)
 
@@ -73,25 +77,29 @@ object Escalado {
             Formato.COMPLEJO -> {
                 val bloques = r.bloques.map { b -> b.copy(repsMin = vol(b.repsMin, nivel), repsMax = vol(b.repsMax, nivel)) }
                 val ronda = bloques.sumOf { b -> Tiempos.segundosSerie(Ejercicios.porId(b.ejercicio), b.repsMin, ritmo) }.coerceAtLeast(1)
-                r.copy(bloques = bloques, rondas = (meta.toDouble() / ronda).roundToInt().coerceIn(1, 40), pausa = cinco(base.pausa * nivel.descanso))
+                val pausa = cinco(base.pausa * nivel.descanso)
+                // Rondas con su descanso (sin descanso tras la última) hasta llenar la sesión
+                r.copy(bloques = bloques, rondas = ((meta + pausa).toDouble() / (ronda + pausa)).roundToInt().coerceIn(1, 40), pausa = pausa)
             }
-            Formato.INTERVALOS -> r.copy(
-                rondas = (meta.toDouble() / base.trabajo.coerceAtLeast(1)).roundToInt().coerceIn(1, 150),
-                pausa = (base.pausa * nivel.descanso).roundToInt().coerceAtLeast(1),
-            )
+            Formato.INTERVALOS -> {
+                val pausa = (base.pausa * nivel.descanso).roundToInt().coerceAtLeast(1)
+                r.copy(rondas = ((meta + pausa).toDouble() / (base.trabajo.coerceAtLeast(1) + pausa)).roundToInt().coerceIn(1, 150), pausa = pausa)
+            }
             else -> r.copy(minutos = minutos, bloques = r.bloques.map { b -> if (b.repsMin > 0) b.copy(repsMin = vol(b.repsMin, nivel), repsMax = vol(b.repsMax, nivel)) else b })
         }
     }
 
     private fun vol(n: Int, nivel: Nivel) = if (n <= 0) n else (n * nivel.volumen).roundToInt().coerceAtLeast(1)
 
-    /** Parte del volumen y el descanso del nivel y añade o quita series, una a una, hasta acercarse lo más posible a [meta] segundos de trabajo. */
+    /** Parte del volumen y el descanso del nivel y añade o quita series, una a una, hasta que la sesión entera (con descansos) dure lo más cerca posible de [meta] segundos. */
     private fun escalarSeries(r: Rutina, nivel: Nivel, meta: Int): Rutina {
+        val descanso = r.bloques.map { cinco(it.descanso * nivel.descanso) }
         val inicial = r.bloques.map { (it.series * nivel.volumen).roundToInt().coerceAtLeast(1) }
         val tope = inicial.map { n -> maxOf(n, (10 * nivel.volumen).roundToInt()) }
-        val serie = r.bloques.map { b -> Tiempos.segundosSerie(Ejercicios.porId(b.ejercicio), (b.repsMin + b.repsMax) / 2, r.ritmo).coerceAtLeast(1) }
+        // Cada serie cuesta lo que dura más su descanso
+        val serie = r.bloques.mapIndexed { i, b -> Tiempos.segundosSerie(Ejercicios.porId(b.ejercicio), (b.repsMin + b.repsMax) / 2, r.ritmo).coerceAtLeast(1) + descanso[i] }
         val n = inicial.toMutableList()
-        fun trabajo() = n.indices.sumOf { n[it] * serie[it] }
+        fun trabajo() = n.indices.sumOf { n[it] * serie[it] } - (descanso.lastOrNull() ?: 0)
         repeat(400) {
             val t = trabajo()
             val i = when {
@@ -103,7 +111,7 @@ object Escalado {
             if (abs(nuevo - meta) >= abs(t - meta)) return@repeat
             n[i] += if (t < meta) 1 else -1
         }
-        return r.copy(bloques = r.bloques.mapIndexed { i, b -> b.copy(series = n[i], descanso = cinco(b.descanso * nivel.descanso)) })
+        return r.copy(bloques = r.bloques.mapIndexed { i, b -> b.copy(series = n[i], descanso = descanso[i]) })
     }
 }
 

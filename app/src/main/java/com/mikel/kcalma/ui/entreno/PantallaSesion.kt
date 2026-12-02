@@ -82,16 +82,8 @@ private fun orden(b: Int, i: Int) = b * 100 + i
 
 private fun reloj(seg: Long): String = "%d:%02d".format(seg / 60, seg % 60)
 
-private fun avisar(contexto: Context, pitar: Boolean) {
-    runCatching {
-        contexto.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(350, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
-    if (pitar) runCatching {
-        val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
-        tg.startTone(ToneGenerator.TONE_PROP_BEEP, 200)
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tg.release() }, 400)
-    }
-}
+/** Aviso de fin de ronda, descanso o serie (ver [Sonido]: suena por el volumen multimedia). */
+private fun avisar(contexto: Context, pitar: Boolean) = if (pitar) Sonido.fin(contexto) else Sonido.vibrar(contexto)
 
 /** El reloj de pared, refrescado cada [cada] ms mientras la pantalla está abierta. */
 @Composable
@@ -221,6 +213,7 @@ private fun SesionSeries(
     val historial = remember(sesion.id, ej.id) { sesiones.historial(ej.id, sin = sesion.id) }
     val restante = ((finDescanso - reloj) / 1000).coerceAtLeast(0)
     LaunchedEffect(restante, avisado) { if (restante == 0L && !avisado) { avisado = true; avisar(contexto, true) } }
+    LaunchedEffect(restante) { if (restante in 1L..3L && !avisado) Sonido.cuenta(contexto) }
 
     val tiempo = ej.porTiempo
     val cuentaAqui = if (tiempo) filas[bi]!!.indices.firstOrNull { orden(bi, it) == corriendo } else null
@@ -561,6 +554,7 @@ private fun SesionIntervalos(
         ultima = clave
     }
     val seg = ((fase.queda + 999) / 1000)
+    LaunchedEffect(seg, fase.tipo) { if (seg in 1L..3L && fase.tipo != Fase.Tipo.FIN) Sonido.cuenta(contexto) }
     val toca = if (fase.tipo == Fase.Tipo.DESCANSA) fase.ronda + 1 else fase.ronda.coerceAtLeast(0)
     val siguiente = when (fase.tipo) {
         Fase.Tipo.PREPARA -> "Primero: ${Ejercicios.porId(bloques[0].ejercicio)!!.nombre}"

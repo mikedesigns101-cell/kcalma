@@ -78,16 +78,8 @@ private fun ejercicioDe(m: MovMovilidad) = Ejercicio(m.id, m.nombre, Material.CU
 
 private fun reloj(seg: Int) = "%d:%02d".format(seg / 60, seg % 60)
 
-private fun avisarMov(contexto: Context) {
-    runCatching {
-        contexto.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(350, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
-    runCatching {
-        val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80)
-        tg.startTone(ToneGenerator.TONE_PROP_BEEP, 200)
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tg.release() }, 400)
-    }
-}
+/** Cambio de movimiento o de lado (ver [Sonido]: suena por el volumen multimedia). */
+private fun avisarMov(contexto: Context) = Sonido.fin(contexto, veces = 1)
 
 // ---------- Tarjeta de hoy (Hoy y Entreno) ----------
 
