@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mikel.kcalma.datos.AjustesEntreno
 import com.mikel.kcalma.dominio.Formato
+import com.mikel.kcalma.dominio.Nivel
+import com.mikel.kcalma.dominio.Subida
+import com.mikel.kcalma.dominio.Tiempos
 import com.mikel.kcalma.dominio.Progresion
 import com.mikel.kcalma.dominio.Rutina
 import com.mikel.kcalma.dominio.Seccion
@@ -60,11 +64,18 @@ fun rutinaDeHoy(rutinas: List<Rutina>, sesiones: List<Sesion>, hoy: LocalDate = 
 /** "55 min" o "1 h 10 min". */
 internal fun minutos(m: Int) = if (m < 60) "$m min" else "${m / 60} h${if (m % 60 > 0) " ${m % 60} min" else ""}"
 
+/** «30 min de ejercicio · 44 en total»: los minutos de ejercicio no cuentan los descansos. */
+internal fun tiempoRutina(r: Rutina): String {
+    val e = r.minutosEjercicio()
+    val total = r.minutosTotales()
+    return "${minutos(e)} de ejercicio" + if (total > e) " · ${minutos(total).removeSuffix(" min")} en total" else ""
+}
+
 internal fun detalleRutina(r: Rutina): String = when (r.formato) {
-    Formato.SERIES -> "${r.bloques.size} ${if (r.bloques.size == 1) "ejercicio" else "ejercicios"} · ${r.totalSeries} series · ${minutos(r.duracion())}"
-    Formato.COMPLEJO -> "Complex · ${r.rondas} ${if (r.rondas == 1) "ronda" else "rondas"} de ${r.bloques.size} ejercicios · ${minutos(r.duracion())}"
-    Formato.INTERVALOS -> "Intervalos ${r.trabajo}/${r.pausa} s · ${r.rondas} rondas · ${minutos(r.duracion())}"
-    else -> "${r.formato.nombre} · ${minutos(r.minutos)}"
+    Formato.SERIES -> "${r.bloques.size} ${if (r.bloques.size == 1) "ejercicio" else "ejercicios"} · ${r.totalSeries} series · ${tiempoRutina(r)}"
+    Formato.COMPLEJO -> "Complex · ${r.rondas} ${if (r.rondas == 1) "ronda" else "rondas"} de ${r.bloques.size} ejercicios · ${tiempoRutina(r)}"
+    Formato.INTERVALOS -> "Intervalos ${r.trabajo}/${r.pausa} s · ${r.rondas} rondas · ${tiempoRutina(r)}"
+    else -> "${r.formato.nombre} · ${tiempoRutina(r)}"
 }
 
 @Composable
@@ -84,6 +95,8 @@ fun PantallaEntreno(
     entrenador: @Composable () -> Unit,
     onPestana: (Pestana) -> Unit,
     onCamara: () -> Unit,
+    /** Guarda un ajuste del entreno (clave, valor): nivel, minutos de ejercicio, subida descartada. */
+    onAjuste: (String, String) -> Unit = { _, _ -> },
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -115,6 +128,7 @@ fun PantallaEntreno(
                 }
             }
             item { Box(lateral.padding(top = 10.dp)) { entrenador() } }
+            item { NivelYTiempo(ajustes, rutinas, sesiones, onAjuste, lateral.padding(top = 14.dp)) }
             if (seccion == Seccion.KETTLEBELL) item { Kettlebells(ajustes.kettlebells, onKettlebells, lateral.padding(top = 14.dp)) }
             if (propias.isNotEmpty()) {
                 item { Rotulo("Tus rutinas", lateral) }
@@ -321,5 +335,33 @@ private fun Kettlebells(tiene: List<Double>, onCambio: (List<Double>) -> Unit, m
             modifier = Modifier.padding(start = 2.dp, top = 2.dp),
         )
         Spacer(Modifier.width(0.dp))
+    }
+}
+
+/** Nivel y minutos de ejercicio: las rutinas hechas se ajustan a ellos. Propone subir de nivel, sin hacerlo solo. */
+@Composable
+private fun NivelYTiempo(ajustes: AjustesEntreno, rutinas: List<Rutina>, sesiones: List<Sesion>, onAjuste: (String, String) -> Unit, modifier: Modifier) {
+    val c = KcalmaTheme.colores
+    val t = KcalmaTheme.tipo
+    val subir = Subida.proponer(ajustes.nivel, sesiones, rutinas, System.currentTimeMillis(), ajustes.subidaDescartada)
+    Column(modifier) {
+        Text("TU NIVEL", style = t.etiqueta, color = c.texto3, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
+        Segmentado(Nivel.entries.map { it.nombre }, ajustes.nivel.ordinal) { onAjuste("nivel", Nivel.entries[it].name) }
+        if (subir != null) Column(Modifier.padding(top = 8.dp).fillMaxWidth().vidrio(RoundedCornerShape(16.dp), resaltado = true).padding(12.dp)) {
+            Text("Llevas ${Subida.SESIONES} entrenos completos en tres semanas. ¿Subes a ${subir.nombre}?", style = t.pequeno, color = c.texto)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotonPastilla("Subir", { onAjuste("nivel", subir.name) })
+                Text(
+                    "Ahora no", style = t.tituloTarjeta, color = c.texto2,
+                    modifier = Modifier.height(38.dp).clickable { onAjuste("subida_descartada", System.currentTimeMillis().toString()) }.padding(horizontal = 12.dp).wrapContentHeight(),
+                )
+            }
+        }
+        Text("¿CUÁNTO TIEMPO TIENES?", style = t.etiqueta, color = c.texto3, modifier = Modifier.padding(start = 2.dp, top = 12.dp, bottom = 8.dp))
+        Segmentado(Tiempos.MINUTOS.map { "$it min" }, Tiempos.MINUTOS.indexOf(ajustes.minutos).coerceAtLeast(0)) { onAjuste("minutos", Tiempos.MINUTOS[it].toString()) }
+        Text(
+            "Son minutos de ejercicio de verdad, sin contar los descansos. Las rutinas hechas se ajustan a ellos; las tuyas no.",
+            style = t.pequeno, color = c.texto3, modifier = Modifier.padding(start = 2.dp, top = 6.dp),
+        )
     }
 }

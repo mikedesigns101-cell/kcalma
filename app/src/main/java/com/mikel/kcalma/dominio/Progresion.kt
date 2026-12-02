@@ -28,7 +28,7 @@ object Progresion {
             val nuevo = subir(ej, kgUltimo, kettlebells)
             if (nuevo > kgUltimo) return PlanEjercicio(
                 List(b.series) { SeriePlan(nuevo, b.repsMin, hechas.getOrNull(it)) }, true,
-                "Llegaste a ${b.repsMax} en todas las series: hoy sube a ${kg(nuevo)} kg.",
+                "Llegaste a ${ej.valor(b.repsMax)} en todas las series: hoy sube a ${kg(nuevo)} kg.",
             )
         }
         val plan = List(b.series) { i ->
@@ -47,7 +47,7 @@ object Progresion {
 
     /** Texto bajo el ejercicio durante la sesión: qué hace falta para subir la próxima vez. */
     fun meta(ej: Ejercicio, b: BloqueRutina, kg: Double, kettlebells: List<Double>): String? {
-        if (!ej.conPeso) return "Cuando hagas ${b.repsMax} en todas las series, añade dificultad o más series."
+        if (!ej.conPeso) return "Cuando hagas ${ej.valor(b.repsMax)} en todas las series, añade dificultad o más series."
         val sig = subir(ej, kg, kettlebells)
         if (sig <= kg) return null
         return "Si haces ${b.repsMax} reps en las ${b.series} series, la próxima vez te propondré ${kg(sig)} kg."

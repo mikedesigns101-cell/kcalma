@@ -54,13 +54,13 @@ import com.mikel.kcalma.dominio.Patron.ZANCADA
 internal object EjerciciosMas {
     private fun e(
         id: String, nombre: String, m: Material, p: Patron, prin: Set<Musculo>, sec: Set<Musculo>,
-        pasos: String, error: String, porLado: Boolean = false,
+        pasos: String, error: String, porLado: Boolean = false, porTiempo: Boolean = false,
     ) = Ejercicio(
         id, nombre, m, p, prin, sec,
         pasos.split(";").map { it.trim() }.filter { it.isNotEmpty() }.map { it.substringBefore("|") to it.substringAfter("|", "") },
         error,
         salto = when (m) { MAQUINA -> 5.0; MANCUERNAS -> 2.0; CUERPO -> 0.0; else -> 2.5 },
-        porLado = porLado,
+        porLado = porLado, porTiempo = porTiempo,
     )
 
     val lista: List<Ejercicio> = listOf(
@@ -116,7 +116,7 @@ internal object EjerciciosMas {
         e("zancada_salto", "Zancada con salto", CUERPO, SALTO, setOf(CUADRICEPS, GLUTEO), setOf(GEMELOS),
             "En posición de zancada;Salta y cambia de pierna|en el aire;Cae suave", "Rodilla de delante hacia dentro."),
         e("sentadilla_pared", "Sentadilla en pared", CUERPO, SENTADILLA, setOf(CUADRICEPS), setOf(GLUTEO),
-            "Espalda contra la pared;Baja hasta 90°|de rodilla;Aguanta el tiempo", "Apoyar las manos en los muslos."),
+            "Espalda contra la pared;Baja hasta 90°|de rodilla;Aguanta el tiempo", "Apoyar las manos en los muslos.", porTiempo = true),
         e("pistol", "Sentadilla a una pierna", CUERPO, SENTADILLA, setOf(CUADRICEPS, GLUTEO), setOf(ABDOMEN),
             "De pie sobre una pierna,|la otra estirada delante;Baja todo lo que controles;Sube sin apoyar la otra", "Dejar caer la rodilla hacia dentro.", porLado = true),
         e("curl_nordico", "Curl nórdico", CUERPO, CURL_PIERNA, setOf(ISQUIOS), setOf(GLUTEO),
@@ -246,13 +246,13 @@ internal object EjerciciosMas {
         e("curl_muneca", "Curl de muñeca", MANCUERNAS, CURL, setOf(ANTEBRAZO), emptySet(),
             "Antebrazos sobre los muslos;Sube solo la muñeca;Baja despacio", "Mover el antebrazo."),
         e("paseo_granjero", "Paseo del granjero", KETTLEBELL, GEMELO, setOf(ANTEBRAZO, TRAPECIO), setOf(ABDOMEN, GLUTEO),
-            "Una kettlebell pesada en cada mano;Camina erguido|con pasos cortos;Aguanta el tiempo", "Encorvarse."),
+            "Una kettlebell pesada en cada mano;Camina erguido|con pasos cortos;Aguanta el tiempo", "Encorvarse.", porTiempo = true),
         e("colgado", "Colgarse de la barra", CUERPO, DOMINADA, setOf(ANTEBRAZO), setOf(DORSAL),
-            "Agarra la barra|con los brazos estirados;Aguanta colgado;Respira tranquilo", "Soltarse de golpe."),
+            "Agarra la barra|con los brazos estirados;Aguanta colgado;Respira tranquilo", "Soltarse de golpe.", porTiempo = true),
 
         // ---------- Abdomen ----------
         e("plancha_lateral", "Plancha lateral", CUERPO, PLANCHA, setOf(OBLICUOS), setOf(ABDOMEN, GLUTEO),
-            "De lado sobre el antebrazo;Cuerpo recto;Aguanta|y cambia de lado", "Dejar caer la cadera.", porLado = true),
+            "De lado sobre el antebrazo;Cuerpo recto;Aguanta|y cambia de lado", "Dejar caer la cadera.", porLado = true, porTiempo = true),
         e("elevacion_piernas", "Elevación de piernas", CUERPO, CRUNCH, setOf(ABDOMEN), emptySet(),
             "Tumbado boca arriba;Sube las piernas rectas|hasta la vertical;Baja sin tocar el suelo", "Arquear la zona lumbar."),
         e("elevacion_piernas_colgado", "Elevación de piernas colgado", CUERPO, DOMINADA, setOf(ABDOMEN), setOf(ANTEBRAZO),
@@ -268,7 +268,7 @@ internal object EjerciciosMas {
         e("dead_bug", "Bicho muerto", CUERPO, CRUNCH, setOf(ABDOMEN), emptySet(),
             "Boca arriba, brazos y piernas arriba;Estira un brazo y la pierna contraria;Vuelve y alterna", "Despegar la zona lumbar."),
         e("hollow", "Hollow hold", CUERPO, CRUNCH, setOf(ABDOMEN), emptySet(),
-            "Boca arriba;Levanta hombros y piernas|un palmo;Aguanta", "Arquear la espalda."),
+            "Boca arriba;Levanta hombros y piernas|un palmo;Aguanta", "Arquear la espalda.", porTiempo = true),
         e("escaladores", "Escaladores", CUERPO, ESCALADOR, setOf(ABDOMEN), setOf(HOMBRO, CUADRICEPS),
             "En plancha alta;Lleva una rodilla al pecho|y cambia rápido;Mantén la cadera baja", "Subir la cadera."),
         e("pallof", "Press Pallof", POLEA, PRESS_VERTICAL, setOf(OBLICUOS, ABDOMEN), emptySet(),
@@ -314,7 +314,7 @@ internal object EjerciciosMas {
         e("salto_caja", "Salto al cajón", CUERPO, SALTO, setOf(CUADRICEPS, GLUTEO), setOf(GEMELOS),
             "Delante del cajón;Salta y cae con los dos pies;Baja andando", "Bajar saltando hacia atrás."),
         e("superman", "Superman", CUERPO, PLANCHA, setOf(LUMBAR, GLUTEO), setOf(HOMBRO),
-            "Boca abajo, brazos estirados;Levanta brazos y piernas;Aguanta y baja", "Subir de golpe."),
+            "Boca abajo, brazos estirados;Levanta brazos y piernas;Aguanta y baja", "Subir de golpe.", porTiempo = true),
         e("bird_dog", "Pájaro-perro", CUERPO, PLANCHA, setOf(LUMBAR, ABDOMEN), setOf(GLUTEO),
             "A cuatro patas;Estira un brazo y la pierna contraria;Aguanta y alterna", "Girar la cadera."),
         e("oso", "Paso de oso", CUERPO, ESCALADOR, setOf(ABDOMEN, HOMBRO), setOf(CUADRICEPS),

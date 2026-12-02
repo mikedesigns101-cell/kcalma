@@ -141,12 +141,12 @@ fun PantallaEditorRutina(inicial: Rutina, onAtras: () -> Unit, onGuardar: (Rutin
                     if (r.formato == Formato.SERIES) {
                         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Paso("Series", b.series, 1, 10, Modifier.weight(1f)) { v -> bloques { it[i] = b.copy(series = v) } }
-                            Paso("Reps mín.", b.repsMin, 1, 50, Modifier.weight(1f)) { v -> bloques { it[i] = b.copy(repsMin = v, repsMax = maxOf(v, b.repsMax)) } }
-                            Paso("Reps máx.", b.repsMax, 1, 50, Modifier.weight(1f)) { v -> bloques { it[i] = b.copy(repsMax = v, repsMin = minOf(v, b.repsMin)) } }
+                            Paso(if (ej.porTiempo) "Seg. mín." else "Reps mín.", b.repsMin, 1, ej.topeReps, Modifier.weight(1f), salto = if (ej.porTiempo) 5 else 1) { v -> bloques { it[i] = b.copy(repsMin = v, repsMax = maxOf(v, b.repsMax)) } }
+                            Paso(if (ej.porTiempo) "Seg. máx." else "Reps máx.", b.repsMax, 1, ej.topeReps, Modifier.weight(1f), salto = if (ej.porTiempo) 5 else 1) { v -> bloques { it[i] = b.copy(repsMax = v, repsMin = minOf(v, b.repsMin)) } }
                         }
                         Paso("Descanso (s)", b.descanso, 0, 600, Modifier.padding(top = 6.dp), salto = 15) { v -> bloques { it[i] = b.copy(descanso = v) } }
                     } else {
-                        if (r.formato != Formato.INTERVALOS) Paso("Reps por vuelta", b.repsMin, 1, 50, Modifier.padding(top = 6.dp)) { v -> bloques { it[i] = b.copy(repsMin = v, repsMax = v) } }
+                        if (r.formato != Formato.INTERVALOS) Paso(if (ej.porTiempo) "Segundos por vuelta" else "Reps por vuelta", b.repsMin, 1, ej.topeReps, Modifier.padding(top = 6.dp)) { v -> bloques { it[i] = b.copy(repsMin = v, repsMax = v) } }
                     }
                 }
             }
@@ -185,7 +185,7 @@ fun PantallaEditorRutina(inicial: Rutina, onAtras: () -> Unit, onGuardar: (Rutin
                     items(lista, key = { it.id }) { ej ->
                         Row(
                             Modifier.padding(bottom = 6.dp).fillMaxWidth().vidrio(RoundedCornerShape(16.dp)).clickable {
-                                bloques { it.add(BloqueRutina(ej.id, repsMin = if (r.formato == Formato.SERIES) 8 else 10, repsMax = if (r.formato == Formato.SERIES) 12 else 10, descanso = if (ej.conPeso) 120 else 60)) }
+                                bloques { it.add(BloqueRutina(ej.id, repsMin = if (ej.porTiempo) (if (r.formato == Formato.SERIES) 30 else 20) else if (r.formato == Formato.SERIES) 8 else 10, repsMax = if (ej.porTiempo) (if (r.formato == Formato.SERIES) 60 else 20) else if (r.formato == Formato.SERIES) 12 else 10, descanso = if (ej.conPeso) 120 else 60)) }
                                 anadir = false
                             }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,

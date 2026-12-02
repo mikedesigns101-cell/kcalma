@@ -63,8 +63,10 @@ object Entrenador {
         appendLine("Rutinas (id · nombre · formato · días 1=lunes):")
         rutinas.filter { it.formato == Formato.SERIES }.forEach { r ->
             appendLine("- ${r.id} · ${r.nombre} · ${r.seccion.nombre} · días ${r.dias.sorted().joinToString(",").ifEmpty { "ninguno" }}")
-            r.bloques.forEach { b -> appendLine("    ${b.ejercicio}: ${b.series} × ${b.repsMin}-${b.repsMax}, descanso ${b.descanso} s") }
+            r.bloques.forEach { b -> appendLine("    ${b.ejercicio}: ${b.series} × ${Ejercicios.porId(b.ejercicio)?.rango(b.repsMin, b.repsMax) ?: "${b.repsMin}-${b.repsMax}"}, descanso ${b.descanso} s") }
         }
+        val tiempo = Ejercicios.todos.filter { it.porTiempo }
+        appendLine("Estos ejercicios son por tiempo: sus min y max son segundos, no repeticiones (p. ej. 30-60 s): " + tiempo.joinToString { it.id } + ".")
         appendLine()
         Seccion.entries.forEach { s ->
             appendLine("Ejercicios que existen para ${s.nombre} (id = nombre): " + Ejercicios.de(s).joinToString("; ") { "${it.id} = ${it.nombre}" })
@@ -106,19 +108,23 @@ object Cambios {
             return c.takeIf {
                 c.nombre.isNotBlank() && c.nombre.length <= 30 && c.bloques.size in 2..12 &&
                     c.bloques.map { it.ejercicio }.toSet().size == c.bloques.size &&
-                    c.bloques.all { it.ejercicio in posibles && it.series in 1..10 && it.repsMin in 1..60 && it.repsMax in it.repsMin..60 && it.descanso in 0..600 } &&
+                    c.bloques.all { b ->
+                        val tope = if (Ejercicios.porId(b.ejercicio)?.porTiempo == true) 300 else 60
+                        b.ejercicio in posibles && b.series in 1..10 && b.repsMin in 1..tope && b.repsMax in b.repsMin..tope && b.descanso in 0..600
+                    } &&
                     c.dias.all { it in 1..7 } && rutinas.count { !it.predefinida } < 40
             }
         }
         val r = rutinas.firstOrNull { it.id == c.rutina && it.formato == Formato.SERIES } ?: return null
         val tiene = { id: String -> r.bloques.any { it.ejercicio == id } }
+        val tope = { id: String -> Ejercicios.porId(id)?.topeReps ?: 50 }
         val vale = { id: String -> Ejercicios.de(r.seccion).any { it.id == id } }
         return when (c) {
             is Cambio.Sustituir -> c.takeIf { tiene(c.de) && vale(c.a) && !tiene(c.a) }
             is Cambio.Series -> c.takeIf { tiene(c.ejercicio) && c.series in 1..10 && r.bloques.first { it.ejercicio == c.ejercicio }.series != c.series }
-            is Cambio.Reps -> c.takeIf { tiene(c.ejercicio) && c.min in 1..50 && c.max in c.min..50 }
+            is Cambio.Reps -> c.takeIf { tiene(c.ejercicio) && c.min in 1..tope(c.ejercicio) && c.max in c.min..tope(c.ejercicio) }
             is Cambio.Descanso -> c.takeIf { tiene(c.ejercicio) && c.segundos in 0..600 }
-            is Cambio.Anadir -> c.takeIf { vale(c.ejercicio) && !tiene(c.ejercicio) && c.series in 1..10 && c.min in 1..50 && c.max in c.min..50 && r.bloques.size < 15 }
+            is Cambio.Anadir -> c.takeIf { vale(c.ejercicio) && !tiene(c.ejercicio) && c.series in 1..10 && c.min in 1..tope(c.ejercicio) && c.max in c.min..tope(c.ejercicio) && r.bloques.size < 15 }
             is Cambio.Quitar -> c.takeIf { tiene(c.ejercicio) && r.bloques.size > 1 }
             is Cambio.Dias -> c.takeIf { c.dias.isNotEmpty() && c.dias.all { it in 1..7 } && c.dias != r.dias }
             is Cambio.Crear -> null
@@ -146,9 +152,9 @@ object Cambios {
         return when (c) {
             is Cambio.Sustituir -> "${n(c.de)} → ${n(c.a)}"
             is Cambio.Series -> "${n(c.ejercicio)}: ${b(c.ejercicio)?.series ?: "?"} → ${c.series} series"
-            is Cambio.Reps -> "${n(c.ejercicio)}: ${b(c.ejercicio)?.let { "${it.repsMin}–${it.repsMax}" } ?: "?"} → ${c.min}–${c.max} reps"
+            is Cambio.Reps -> "${n(c.ejercicio)}: ${b(c.ejercicio)?.let { "${it.repsMin}–${it.repsMax}" } ?: "?"} → ${c.min}–${c.max} ${if (Ejercicios.porId(c.ejercicio)?.porTiempo == true) "s" else "reps"}"
             is Cambio.Descanso -> "${n(c.ejercicio)}: descanso ${b(c.ejercicio)?.descanso ?: "?"} → ${c.segundos} s"
-            is Cambio.Anadir -> "Añadir ${n(c.ejercicio)}, ${c.series} × ${c.min}–${c.max}"
+            is Cambio.Anadir -> "Añadir ${n(c.ejercicio)}, ${c.series} × ${Ejercicios.porId(c.ejercicio)?.rango(c.min, c.max) ?: "${c.min}–${c.max}"}"
             is Cambio.Quitar -> "Quitar ${n(c.ejercicio)}"
             is Cambio.Crear -> c.nombre.trim()
             is Cambio.Dias -> "Días: " + c.dias.sorted().joinToString(", ") { listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")[it - 1] }

@@ -122,7 +122,7 @@ private fun TarjetaCambio(c0: Cambio, rutina: Rutina?, estado: Int, onAceptar: (
         nueva?.bloques?.forEach { b ->
             Row(Modifier.fillMaxWidth().padding(top = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(Ejercicios.porId(b.ejercicio)?.nombre ?: b.ejercicio, style = t.pequeno, color = c.texto2, modifier = Modifier.weight(1f).padding(end = 8.dp))
-                Text("${b.series} × ${b.repsMin}–${b.repsMax}", style = t.pequeno, color = c.texto)
+                Text("${b.series} × ${Ejercicios.porId(b.ejercicio)?.rango(b.repsMin, b.repsMax) ?: "${b.repsMin}–${b.repsMax}"}", style = t.pequeno, color = c.texto)
             }
         }
         if (c0.motivo.isNotBlank()) Text(c0.motivo, style = t.pequeno, color = c.texto2, modifier = Modifier.padding(top = 3.dp))
