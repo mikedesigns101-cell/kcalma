@@ -101,7 +101,7 @@ object Antojo {
 
     /** Frase de «Si te lo vas a comer igualmente», con la verdad sobre lo que queda. */
     fun textoRacion(r: Racion, restantes: Int): String {
-        val ya = if (restantes > 0) "Hoy te quedan $restantes kcal." else "Hoy ya has llegado a tu objetivo de kcal."
+        val ya = if (restantes > 0) "Hoy te quedan ${"%,d".format(java.util.Locale.US, restantes).replace(',', '.')} kcal." else "Hoy ya has llegado a tu objetivo de kcal."
         return when {
             r.cabe -> "$ya ${r.etiqueta.replaceFirstChar { it.uppercase() }} (≈${r.kcal} kcal) caben sin problema. Sírvelo en un plato y guarda el resto."
             restantes > 0 -> "$ya Ni la ración más pequeña que te propongo, ${r.etiqueta} (≈${r.kcal} kcal), cabe del todo: te pasarías unas ${r.kcalPasadas} kcal. " +

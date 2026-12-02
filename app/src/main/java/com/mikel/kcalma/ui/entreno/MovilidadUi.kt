@@ -268,7 +268,7 @@ private fun Guiada(sesion: SesionMov, onSalir: () -> Unit, onTerminar: (Int) -> 
             Modifier.padding(top = 12.dp).fillMaxWidth().vidrio(RoundedCornerShape(22.dp)).padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            FiguraEjercicio(ejercicio, Modifier.fillMaxWidth().height(130.dp), velocidad = .45f)
+            FiguraEjercicio(ejercicio, Modifier.fillMaxWidth().padding(top = 10.dp).height(140.dp), velocidad = .45f)
             Text(paso.mov.nombre, style = t.tituloPaso, color = c.texto, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
             Text(paso.mov.instruccion, style = t.cuerpo, color = c.texto2, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
         }

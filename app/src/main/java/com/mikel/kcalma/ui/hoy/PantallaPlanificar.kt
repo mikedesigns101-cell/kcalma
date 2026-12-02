@@ -49,7 +49,7 @@ fun PantallaPlanificar(
     Column(Modifier.fillMaxSize().fondoKcalma().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
         BarraSuperior("‹", onAtras, "Mañana · $dia")
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("$total kcal planificadas de $objetivoKcal", style = t.titulo, color = c.texto, modifier = Modifier.padding(bottom = 12.dp))
+            Text("${com.mikel.kcalma.ui.hoy.miles(total)} kcal planificadas de ${com.mikel.kcalma.ui.hoy.miles(objetivoKcal)}", style = t.titulo, color = c.texto, modifier = Modifier.padding(bottom = 12.dp))
             ComidaDia.entries.forEach { cd ->
                 val deEsta = entradas.filter { it.comida == cd && it.planificada }
                 Row(

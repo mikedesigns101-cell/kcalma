@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -334,15 +335,6 @@ private fun SesionSeries(
                     }
                 }
             }
-            if (cuentaAqui != null) item {
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
-                    Anillo((segundos.toFloat() / objetivo.coerceAtLeast(1)).coerceIn(0f, 1f), reloj(segundos), "objetivo $objetivo s")
-                }
-                Text(
-                    "Toca ■ al soltar: se apuntan los segundos que aguantaste. Pita al llegar al objetivo.",
-                    style = t.pequeno, color = c.texto3, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                )
-            }
             item {
                 val ultimoKg = filas[bi]!!.maxOfOrNull { it.kg.replace(',', '.').toDoubleOrNull() ?: 0.0 } ?: 0.0
                 (if (ej.conPeso && ultimoKg <= 0) "Apunta el peso que uses: la próxima vez te lo propondré."
@@ -352,6 +344,17 @@ private fun SesionSeries(
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = MARGEN, vertical = 12.dp)) {
+            // Cronómetro de un ejercicio por tiempo: fijo encima del botón, para verlo sin bajar por la lista
+            if (cuentaAqui != null) Column(
+                Modifier.padding(bottom = 8.dp).fillMaxWidth().vidrio(RoundedCornerShape(24.dp), resaltado = true).padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Anillo((segundos.toFloat() / objetivo.coerceAtLeast(1)).coerceIn(0f, 1f), reloj(segundos), "objetivo $objetivo s", tamano = 170.dp)
+                Text(
+                    "Serie ${cuentaAqui + 1} · toca ■ al soltar y se apuntan los segundos. Pita al llegar al objetivo.",
+                    style = t.pequeno, color = c.texto3, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, start = 12.dp, end = 12.dp),
+                )
+            }
             if (restante > 0) {
                 Row(
                     Modifier.padding(bottom = 8.dp).fillMaxWidth().vidrio(RoundedCornerShape(20.dp), resaltado = true).padding(horizontal = 14.dp, vertical = 8.dp),
@@ -632,20 +635,18 @@ private fun anotarRonda(n: Int, ronda: Int, hecha: Boolean, anotar: (Int, Int, B
 }
 
 @Composable
-private fun Anillo(fraccion: Float, numero: String, rotulo: String, modifier: Modifier = Modifier) {
+private fun Anillo(fraccion: Float, numero: String, rotulo: String, modifier: Modifier = Modifier, tamano: androidx.compose.ui.unit.Dp = 200.dp) {
     val c = KcalmaTheme.colores
-    Box(modifier.size(200.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(200.dp)) {
+    Box(modifier.size(tamano), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(tamano)) {
             val g = 14.dp.toPx()
             val r = Size(size.width - g, size.height - g)
             val o = Offset(g / 2, g / 2)
             drawArc(c.texto.copy(alpha = .08f), 0f, 360f, false, o, r, style = Stroke(g))
             drawArc(Brush.sweepGradient(listOf(c.acento, c.acento2, c.acento)), -90f, 360f * (1 - fraccion), false, o, r, style = Stroke(g, cap = StrokeCap.Round))
         }
-        Column(Modifier.size(150.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(numero, style = KcalmaTheme.tipo.numeroGrande.copy(fontFeatureSettings = "tnum"), color = c.texto, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Text(rotulo, style = KcalmaTheme.tipo.pequeno, color = c.texto2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        }
+        Text(numero, style = KcalmaTheme.tipo.numeroGrande.copy(fontFeatureSettings = "tnum"), color = c.texto, textAlign = TextAlign.Center)
+        Text(rotulo, style = KcalmaTheme.tipo.pequeno, color = c.texto2, textAlign = TextAlign.Center, modifier = Modifier.offset(y = tamano * 0.2f))
     }
 }
 
