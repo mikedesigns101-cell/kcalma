@@ -129,6 +129,8 @@ private sealed interface Destino {
     data class Dia(val fecha: String) : Destino
     data object Propuesta : Destino
     data object Chat : Destino
+    data object Medidas : Destino
+    data object Manana : Destino
 }
 
 @Composable
@@ -140,7 +142,9 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     // Día que se está viendo o editando: hoy, salvo que se haya abierto un día del historial
     var diaPasado by rememberSaveable { mutableStateOf<String?>(null) }
     val fecha = diaPasado ?: hoy
-    val entradas by remember(fecha) { repo.diario.entradasDe(fecha) }.collectAsState(initial = emptyList())
+    // [todas] incluye lo planificado (para las listas); [entradas] solo lo confirmado, que es lo único que cuenta
+    val todas by remember(fecha) { repo.diario.entradasDelDia(fecha) }.collectAsState(initial = emptyList())
+    val entradas = com.mikel.kcalma.dominio.Planificadas.confirmadas(todas)
     val plan = remember(perfil) { Calculadora.calcular(perfil) }
     val comido = entradas.fold(Nutrientes()) { s, e -> s + e.nutrientes }
     // Pasos de Health Connect: la mitad de lo caminado de más se suma al objetivo de hoy
@@ -235,6 +239,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         when {
             a == "foto" -> pila.add(Destino.Foto(ComidaDia.segunHora(LocalTime.now().hour)))
             a == "peso" -> pestana = Pestana.PERFIL
+            a == "medidas" -> { pestana = Pestana.PROGRESO; pila.add(Destino.Medidas) }
+            a.startsWith("comida:") -> ComidaDia.entries.firstOrNull { it.name == a.removePrefix("comida:") }?.let { pila.add(Destino.Comida(it)) }
             a.startsWith("anadir:") -> ComidaDia.entries.firstOrNull { it.name == a.removePrefix("anadir:") }?.let { pila.add(Destino.Anadir(it)) }
         }
     }
@@ -450,7 +456,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
 
     BackHandler(enabled = pila.isNotEmpty()) { pila.removeAt(pila.lastIndex) }
     // Al salir del día del historial se vuelve a hoy
-    LaunchedEffect(pila.size) { if (pila.none { it is Destino.Dia }) diaPasado = null }
+    LaunchedEffect(pila.size) { if (pila.none { it is Destino.Dia || it is Destino.Manana }) diaPasado = null }
     BackHandler(enabled = pila.isEmpty() && pestana != Pestana.HOY) { pestana = Pestana.HOY }
 
     fun guardar(d: Destino.Ficha, gramos: Double, unidad: Unidad, cantidad: Double, cocinado: Cocinado, alimento: Alimento = d.alimento) {
@@ -487,6 +493,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         voz = { pila.add(Destino.Dictar(ahora())) },
         foto = { pila.add(Destino.Foto(ahora())) },
         escanear = { pila.add(Destino.Escaner(ahora())) },
+        planificar = { diaPasado = com.mikel.kcalma.dominio.Planificadas.manana(); pila.add(Destino.Manana) },
     )
     // Nombre de la pantalla actual para los informes de fallos
     // (nombres escritos a mano: en la release R8 cambia los nombres de las clases)
@@ -516,6 +523,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         is Destino.Dia -> "Día del historial"
         Destino.Propuesta -> "Propuesta del entrenador"
         Destino.Chat -> "Chat con el entrenador"
+        Destino.Medidas -> "Medidas y fotos"
+        Destino.Manana -> "Planificar mañana"
     }
     if (informePerfil) HojaInforme(TipoEnvio.FALLO, "Desde Perfil", "Perfil", "") { informePerfil = false }
     CompositionLocalProvider(LocalAccionesMas provides accionesMas) {
@@ -539,6 +548,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             perfil = perfil, pesos = pesos, dias = dias, onPestana = cambiarPestana,
             onHistorial = { pila.add(Destino.Historial) },
             onAmigos = { pila.add(Destino.Amigos) },
+            onMedidas = { pila.add(Destino.Medidas) },
             onCamara = { pila.add(Destino.Foto(ComidaDia.segunHora(LocalTime.now().hour))) },
         ) else if (pestana == Pestana.ENTRENO) com.mikel.kcalma.ui.entreno.PantallaEntreno(
             seccion = seccion, rutinas = rutinas, sesiones = sesionesE, ajustes = ajustesE,
@@ -630,8 +640,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         ) else PantallaHoy(
             onHistorial = { pila.add(Destino.Historial) },
             perfil = perfil,
-            entradas = entradas,
-            onAbrirComida = { c -> pila.add(if (entradas.any { it.comida == c }) Destino.Comida(c) else Destino.Anadir(c)) },
+            entradas = todas,
+            onAbrirComida = { c -> pila.add(if (todas.any { it.comida == c }) Destino.Comida(c) else Destino.Anadir(c)) },
             onAnadir = { c -> pila.add(Destino.Anadir(c)) },
             onCamara = { pila.add(Destino.Foto(ComidaDia.segunHora(LocalTime.now().hour))) },
             onPestana = cambiarPestana,
@@ -751,6 +761,13 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 onAtras = { pila.remove(d) },
             )
         }
+        Destino.Medidas -> com.mikel.kcalma.ui.progreso.PantallaMedidas(repo.diario, onAtras = { pila.remove(d) })
+        Destino.Manana -> com.mikel.kcalma.ui.hoy.PantallaPlanificar(
+            fecha = fecha, objetivoKcal = plan.kcal, entradas = todas,
+            onAtras = { pila.remove(d) },
+            onComida = { c -> pila.add(Destino.Comida(c)) },
+            onAnadir = { c -> pila.add(Destino.Anadir(c)) },
+        )
         Destino.Historial -> com.mikel.kcalma.ui.progreso.PantallaHistorial(
             dias = dias, pesos = pesos, planKcal = plan.kcal,
             onAtras = { pila.remove(d) },
@@ -796,7 +813,12 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         }
         is Destino.Comida -> PantallaComida(
             comida = d.comida,
-            entradas = entradas.filter { it.comida == d.comida },
+            entradas = todas.filter { it.comida == d.comida },
+            planificando = com.mikel.kcalma.dominio.Planificadas.esPlan(fecha),
+            onConfirmar = if (com.mikel.kcalma.dominio.Planificadas.esPlan(fecha)) null else { lista ->
+                alcance.launch(Dispatchers.IO) { repo.diario.confirmar(lista.map { it.id }) }
+                aviso("Confirmado")
+            },
             onAtras = { pila.removeAt(pila.lastIndex) },
             onBuscar = { pila.add(Destino.Anadir(d.comida)) },
             onEscanear = { pila.add(Destino.Escaner(d.comida)) },
@@ -804,16 +826,16 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onBorrar = { e -> alcance.launch(Dispatchers.IO) { repo.diario.borrar(e.id) } },
             onDeshacer = { e -> alcance.launch(Dispatchers.IO) { repo.diario.anadir(e.fecha, e.comida, e.alimento, e.gramos, e.unidad, e.cantidad) } },
             onGuardarHabitual = { nombre ->
-                val lista = entradas.filter { it.comida == d.comida }
+                val lista = todas.filter { it.comida == d.comida }
                 alcance.launch(Dispatchers.IO) { repo.diario.guardarHabitual(nombre, lista) }
             },
             onFoto = { pila.add(Destino.Foto(d.comida)) },
             onMover = { lista, destino ->
                 alcance.launch(Dispatchers.IO) { repo.diario.mover(lista.map { it.id }, destino) }
-                val todas = lista.size == entradas.count { it.comida == d.comida }
-                aviso(if (todas) "Movido todo a ${destino.nombre}" else "Movido a ${destino.nombre}")
+                val movidasTodas = lista.size == todas.count { it.comida == d.comida }
+                aviso(if (movidasTodas) "Movido todo a ${destino.nombre}" else "Movido a ${destino.nombre}")
                 // Si se ha movido todo, se va a la comida de destino
-                if (todas) { pila.removeAt(pila.lastIndex); pila.add(Destino.Comida(destino)) }
+                if (movidasTodas) { pila.removeAt(pila.lastIndex); pila.add(Destino.Comida(destino)) }
             },
         )
         is Destino.Anadir -> if (d.paraPlato) PantallaAnadir(

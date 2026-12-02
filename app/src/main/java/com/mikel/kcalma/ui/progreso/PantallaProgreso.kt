@@ -76,6 +76,7 @@ fun PantallaProgreso(
     onCamara: () -> Unit,
     onHistorial: () -> Unit = {},
     onAmigos: () -> Unit = {},
+    onMedidas: () -> Unit = {},
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -100,6 +101,12 @@ fun PantallaProgreso(
                 Text(
                     "Historial ›", style = t.tituloTarjeta, color = c.acento,
                     modifier = Modifier.vidrio(RoundedCornerShape(14.dp)).clickable(onClick = onHistorial).padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+            }
+            Row(Modifier.padding(top = 10.dp)) {
+                Text(
+                    "Medidas y fotos ›", style = t.tituloTarjeta, color = c.acento,
+                    modifier = Modifier.vidrio(RoundedCornerShape(14.dp)).clickable(onClick = onMedidas).padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
             Spacer(Modifier.height(12.dp))

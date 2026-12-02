@@ -19,7 +19,9 @@ import com.mikel.kcalma.datos.AlmacenPerfil
 import com.mikel.kcalma.datos.Diario
 import com.mikel.kcalma.datos.Registro
 import com.mikel.kcalma.dominio.Calculadora
+import com.mikel.kcalma.dominio.AvisoComida
 import com.mikel.kcalma.dominio.ComidaDia
+import com.mikel.kcalma.dominio.Planificadas
 import com.mikel.kcalma.widget.WidgetHoy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -42,6 +44,8 @@ data class Recordatorio(val clave: String, val emoji: String, val nombre: String
  */
 object Recordatorios {
     const val PESO = "PESO"
+    /** Aviso mensual (día 1) para medirte y hacerte la foto de progreso. Apagado por defecto. */
+    const val MEDIDAS = "MEDIDAS"
     private const val CANAL = "recordatorios"
 
     /** Por defecto (horario español): desayuno, comida y cena activos; el resto apagado. Peso: lunes. */
@@ -52,6 +56,7 @@ object Recordatorios {
         ComidaDia.MERIENDA.name to Triple(false, 19, 0),
         ComidaDia.CENA.name to Triple(true, 22, 30),
         PESO to Triple(true, 9, 0),
+        MEDIDAS to Triple(false, 9, 0),
     )
 
     private fun prefs(c: Context) = c.getSharedPreferences("recordatorios", Context.MODE_PRIVATE)
@@ -63,7 +68,8 @@ object Recordatorios {
         val p = prefs(c)
         val comida = ComidaDia.entries.firstOrNull { it.name == k }
         Recordatorio(
-            k, comida?.icono ?: "⚖️", comida?.nombre ?: "Pesarte (lunes)",
+            k, comida?.icono ?: if (k == MEDIDAS) "📏" else "⚖️",
+            comida?.nombre ?: if (k == MEDIDAS) "Medidas y foto (día 1)" else "Pesarte (lunes)",
             p.getBoolean("$k.activo", d.first), p.getInt("$k.hora", d.second), p.getInt("$k.minuto", d.third),
         )
     }
@@ -99,6 +105,8 @@ object Recordatorios {
         if (r.clave == PESO) {
             cuando = LocalDate.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY)).atTime(r.hora, r.minuto)
             if (!cuando.isAfter(ahora)) cuando = cuando.plusWeeks(1)
+        } else if (r.clave == MEDIDAS) {
+            cuando = com.mikel.kcalma.dominio.Medidas.proximoAvisoMensual(ahora, r.hora, r.minuto)
         } else if (!cuando.isAfter(ahora)) cuando = cuando.plusDays(1)
         val ms = cuando.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         // Ventana de 10 minutos: el sistema puede agruparlo con otras alarmas y ahorrar batería
@@ -119,11 +127,15 @@ object Recordatorios {
             val pesado = runBlocking { AlmacenPerfil(c).pesos.first() }.any { it.fecha == hoy }
             if (pesado) return
             Triple("¿Te pesas hoy?", "Una pesada a la semana basta para ajustar tu plan.", "peso")
+        } else if (clave == MEDIDAS) {
+            Triple("Toca medirte", "Apunta tus medidas y hazte la foto del mes. La foto se queda solo en tu móvil.", "medidas")
         } else {
             val comida = ComidaDia.valueOf(clave)
             val d = Diario(c)
-            val entradas = try { runBlocking { d.entradasDe(hoy).first() } } finally { d.close() }
-            if (entradas.any { it.comida == comida }) return
+            val delDia = try { runBlocking { d.entradasDelDia(hoy).first() } } finally { d.close() }
+            val decision = Planificadas.avisoDe(delDia, comida)
+            if (decision == AvisoComida.NADA) return
+            val entradas = Planificadas.confirmadas(delDia)
             val queda = (Calculadora.calcular(perfil).kcal - entradas.sumOf { it.nutrientes.kcal }).roundToInt()
             val pregunta = when (comida) {
                 ComidaDia.DESAYUNO -> "¿Qué has desayunado?"
@@ -132,7 +144,8 @@ object Recordatorios {
                 ComidaDia.MERIENDA -> "¿Qué has merendado?"
                 ComidaDia.MEDIA_MANANA -> "¿Has tomado algo a media mañana?"
             }
-            Triple(pregunta, "Te quedan $queda kcal. Toca para apuntarlo o hacer una foto.", "anadir:${comida.name}")
+            if (decision == AvisoComida.CONFIRMAR) Triple("¿Has comido lo planificado?", "Confírmalo con un toque: hasta entonces no cuenta en tu día.", "comida:${comida.name}")
+            else Triple(pregunta, "Te quedan $queda kcal. Toca para apuntarlo o hacer una foto.", "anadir:${comida.name}")
         }
         crearCanal(c)
         val n = NotificationCompat.Builder(c, CANAL)

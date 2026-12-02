@@ -61,6 +61,7 @@ import com.mikel.kcalma.dominio.Entrada
 import com.mikel.kcalma.dominio.Idea
 import com.mikel.kcalma.dominio.Nutrientes
 import com.mikel.kcalma.dominio.Perfil
+import com.mikel.kcalma.dominio.Planificadas
 import com.mikel.kcalma.ui.componentes.BotonCristal
 import com.mikel.kcalma.ui.componentes.BurbujaIcono
 import com.mikel.kcalma.ui.componentes.Ic
@@ -89,6 +90,8 @@ class AccionesMas(
     val voz: () -> Unit,
     val foto: () -> Unit,
     val escanear: () -> Unit,
+    /** Abre el día de mañana para apuntar de antemano lo que se va a comer. */
+    val planificar: () -> Unit = {},
 )
 
 val LocalAccionesMas = staticCompositionLocalOf<AccionesMas?> { null }
@@ -123,7 +126,8 @@ fun PantallaHoy(
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     val plan = remember(perfil) { Calculadora.calcular(perfil) }
-    val comido = entradas.fold(Nutrientes()) { s, e -> s + e.nutrientes }
+    // [entradas] trae también lo planificado: solo lo confirmado cuenta en el día
+    val comido = Planificadas.totalComido(entradas)
     val macros = listOf(
         Macro("Proteína", comido.proteinas.roundToInt(), plan.proteinaG, c.proteina),
         Macro("Hidratos", comido.hidratos.roundToInt(), plan.hidratosG, c.hidratos),
@@ -335,7 +339,10 @@ private fun Chip(
 private fun TarjetaComida(comida: ComidaDia, entradas: List<Entrada>, onAbrir: () -> Unit, onAnadir: () -> Unit, modifier: Modifier) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
-    val kcal = if (entradas.isEmpty()) null else entradas.sumOf { it.nutrientes.kcal }.roundToInt()
+    val hechas = Planificadas.confirmadas(entradas)
+    val plan = Planificadas.soloPlanificadas(entradas)
+    val kcal = if (hechas.isEmpty()) null else hechas.sumOf { it.nutrientes.kcal }.roundToInt()
+    val kcalPlan = if (plan.isEmpty()) null else plan.sumOf { it.nutrientes.kcal }.roundToInt()
     Row(
         modifier.vidrio(RoundedCornerShape(18.dp)).clickable(onClick = onAbrir).padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -343,7 +350,15 @@ private fun TarjetaComida(comida: ComidaDia, entradas: List<Entrada>, onAbrir: (
         BurbujaIcono(comida.icono(), tamano = 34.dp, icon = 17.dp)
         Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
             Text(comida.nombre, style = t.tituloTarjeta, color = c.texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (kcal != null) "$kcal kcal" else "Sin registrar", style = t.pequeno, color = c.texto2, maxLines = 1)
+            Text(
+                when {
+                    kcal != null && kcalPlan != null -> "$kcal kcal · +$kcalPlan plan"
+                    kcal != null -> "$kcal kcal"
+                    kcalPlan != null -> "Planificado · $kcalPlan kcal"
+                    else -> "Sin registrar"
+                },
+                style = t.pequeno, color = if (kcal == null && kcalPlan != null) c.texto3 else c.texto2, maxLines = 1,
+            )
         }
         Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onAnadir), contentAlignment = Alignment.Center) {
             Icono(Ic.MAS, tamano = 16.dp, color = if (kcal == null) c.acento else c.texto3)
@@ -426,6 +441,7 @@ fun BarraInferior(modifier: Modifier, actual: Pestana, onPestana: (Pestana) -> U
                 OpcionMas(Ic.CAMARA, "Foto con IA", "Reconoce el plato") { hoja = false; acciones.foto() }
                 OpcionMas(Ic.ESCANER, "Escanear código", "Código de barras del envase") { hoja = false; acciones.escanear() }
                 OpcionMas(Ic.VOZ, "Dictar lo que has comido", "«100 g de arroz con 300 g de pollo a la plancha»") { hoja = false; acciones.voz() }
+                OpcionMas(Ic.HOY, "Planificar mañana", "Apunta de antemano lo que vas a comer") { hoja = false; acciones.planificar() }
             }
         }
     }

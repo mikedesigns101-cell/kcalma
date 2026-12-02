@@ -2,4 +2,6 @@
 <!-- Carpeta de la APK descargada al actualizar -->
 <paths>
     <cache-path name="actualizacion" path="actualizacion/" />
+    <!-- Foto que hace la cámara del sistema antes de guardarla redimensionada -->
+    <cache-path name="fotos_temp" path="fotos_temp/" />
 </paths>

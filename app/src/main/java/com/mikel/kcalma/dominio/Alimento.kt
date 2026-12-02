@@ -77,6 +77,8 @@ data class Entrada(
     val gramos: Double,
     val unidad: Unidad,
     val cantidad: Double,
+    /** Apuntada de antemano (Planificar mañana): no cuenta en totales, rachas, ajuste ni competición hasta confirmarla. */
+    val planificada: Boolean = false,
 ) {
     val nutrientes get() = alimento.nutrientes(gramos)
 
