@@ -171,6 +171,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     val recorridos by remember { com.mikel.kcalma.datos.Actividades.de(contexto).terminadas() }.collectAsState(initial = emptyList())
     val recorridosHoy = recorridos.filter { com.mikel.kcalma.dominio.Recorridos.fecha(it.inicio).toString() == hoy }
     val ejercicio = com.mikel.kcalma.dominio.Recorridos.ejercicioDelDia(perfil, pasosHoy, recorridosHoy)
+    LaunchedEffect(ejercicio) { WidgetHoy.guardarEjercicio(contexto, ejercicio); WidgetHoy.refrescar(contexto) }
     val restante = Nutrientes(plan.kcal + ejercicio - comido.kcal, plan.proteinaG - comido.proteinas, plan.hidratosG - comido.hidratos, plan.grasasG - comido.grasas)
     // Filtros del buscador: los supermercados del usuario o, si no eligió, los dos con más productos
     val supermercados = perfil.supermercados.sortedBy { SUPERMERCADOS.indexOf(it) }.ifEmpty { listOf("Mercadona", "Lidl") }

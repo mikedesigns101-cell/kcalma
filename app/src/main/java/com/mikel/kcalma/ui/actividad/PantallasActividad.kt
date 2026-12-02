@@ -429,7 +429,7 @@ private fun PantallaResumen(id: Long, onAtras: () -> Unit, onCompartir: () -> Un
     val bd = remember { Actividades.de(contexto) }
     val alcance = rememberCoroutineScope()
     val r by remember(id) { bd.observar(id) }.collectAsState(initial = null)
-    val puntos by produceState<List<PuntoGps>>(emptyList(), id, r?.fin) { value = withContext(Dispatchers.IO) { bd.puntos(id) } }
+    val puntos by produceState<List<PuntoGps>?>(null, id, r?.fin) { value = withContext(Dispatchers.IO) { bd.puntos(id) } }
     var verTramos by remember { mutableStateOf(false) }
     var borrar by remember { mutableStateOf(false) }
 
@@ -444,7 +444,8 @@ private fun PantallaResumen(id: Long, onAtras: () -> Unit, onCompartir: () -> Un
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(22.dp)).vidrio(RoundedCornerShape(22.dp))) {
-                if (puntos.isNotEmpty()) MapaRecorrido(puntos, Modifier.fillMaxSize())
+                val pts = puntos
+                if (pts == null) Unit else if (pts.isNotEmpty()) MapaRecorrido(pts, Modifier.fillMaxSize())
                 else Text("Sin recorrido: el GPS no llegó a dar puntos buenos.", style = t.pequeno, color = c.texto2, modifier = Modifier.align(Alignment.Center).padding(20.dp), textAlign = TextAlign.Center)
             }
             Spacer(Modifier.height(12.dp))
@@ -470,7 +471,7 @@ private fun PantallaResumen(id: Long, onAtras: () -> Unit, onCompartir: () -> Un
         onDismissRequest = { verTramos = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.hoja,
-    ) { HojaTramos(r, puntos) }
+    ) { HojaTramos(r, puntos.orEmpty()) }
     if (borrar) Confirmar(
         "¿Borrar la actividad?", "Se borran el recorrido y sus datos, y sus kcal dejan de sumar a tu Ejercicio. No se puede deshacer.", "Borrar",
         onSi = {
