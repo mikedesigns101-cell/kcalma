@@ -33,7 +33,7 @@ internal object EjerciciosCardio {
             "De pie, con el tronco recto;Trota llevando los talones|hacia los glúteos;Rodillas apuntando al suelo", "Echar el tronco hacia delante."),
         e("boxeo_sombra", "Boxeo de sombra", Patron.BOXEO, setOf(HOMBRO, ABDOMEN), setOf(TRICEPS, OBLICUOS),
             "Pies separados y rodillas flexionadas;Lanza puñetazos rápidos|girando algo la cadera;Vuelve la mano a la guardia", "Estirar el codo del todo y bloquearlo."),
-        e("saltos_laterales", "Saltos laterales", Patron.LATERAL, setOf(CUADRICEPS, GLUTEO), setOf(ADUCTORES, GEMELOS),
+        e("saltos_laterales", "Saltos laterales", Patron.SALTO, setOf(CUADRICEPS, GLUTEO), setOf(ADUCTORES, GEMELOS),
             "Rodillas algo dobladas;Salta de lado a una pierna|y cae con la otra;Cae suave y cambia de lado", "Caer con la rodilla hacia dentro.", porLado = true),
         e("marcha_rapida", "Marcha rápida en el sitio", Patron.MARCHA, setOf(CUADRICEPS), setOf(ABDOMEN, GEMELOS),
             "De pie, con el tronco recto;Marcha subiendo las rodillas|sin saltar;Mueve los brazos al ritmo", "Encorvarse al subir la rodilla."),

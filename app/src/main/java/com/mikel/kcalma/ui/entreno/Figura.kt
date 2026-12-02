@@ -108,7 +108,8 @@ private val MOVIMIENTOS: Map<Patron, Movimiento> = mapOf(
         Patron.MARCHA to Movimiento(Pose(cadera = Offset(100f, 111f), tronco = 180f, pies = Offset(114f, 174f) to Offset(100f, 200f), pieA = 95f, brazos = 40f to 110f), Pose(cadera = Offset(100f, 111f), tronco = 180f, pies = Offset(100f, 200f) to Offset(114f, 174f), pieB = 95f, brazos = -10f to 60f), listOf()),
         Patron.PATADA_GLUTEO to Movimiento(Pose(cadera = Offset(100f, 111f), tronco = 185f, pies = Offset(78f, 132f) to Offset(100f, 200f), pieA = 150f, brazos = 40f to 110f), Pose(cadera = Offset(100f, 111f), tronco = 185f, pies = Offset(100f, 200f) to Offset(78f, 132f), pieB = 150f, brazos = -10f to 60f), listOf()),
         Patron.BOXEO to Movimiento(Pose(cadera = Offset(98f, 113f), tronco = 178f, pies = Offset(125f, 200f) to Offset(75f, 200f), pieB = 70f, brazos = 35f to 140f), Pose(cadera = Offset(100f, 113f), tronco = 172f, pies = Offset(125f, 200f) to Offset(75f, 200f), pieB = 70f, brazos = 92f to 92f), listOf()),
-        Patron.LATERAL to Movimiento(Pose(cadera = Offset(82f, 150f), tronco = 160f, pies = Offset(100f, 200f) to Offset(58f, 194f), brazos = -30f to -20f), Pose(cadera = Offset(118f, 150f), tronco = 200f, pies = Offset(100f, 200f) to Offset(142f, 194f), brazos = 30f to 20f), listOf()),
+        // De perfil un paso lateral no se ve: se dibuja la media sentadilla en la que acaba cada paso
+        Patron.LATERAL to Movimiento(Pose(cadera = Offset(100f, 111f), tronco = 180f, pies = Offset(100f, 200f) to Offset(100f, 200f), brazos = 20f to 20f), Pose(cadera = Offset(86f, 152f), tronco = 152f, pies = Offset(100f, 200f) to Offset(100f, 200f), brazos = 80f to 80f), listOf()),
 )
 
 private fun dir(a: Float): Offset { val r = Math.toRadians(a.toDouble()); return Offset(sin(r).toFloat(), cos(r).toFloat()) }
