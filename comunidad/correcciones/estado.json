@@ -8,6 +8,15 @@
    "t": "2026-12-03"
   }
  },
+ "bebida energetica": {
+  "2d7ff336": {
+   "codigo": "9002490275501",
+   "generico": false,
+   "nombre": "Redbull the winter edition",
+   "ratio": 1.0,
+   "t": "2026-12-03"
+  }
+ },
  "huevo frito": {
   "2d7ff336": {
    "codigo": null,
