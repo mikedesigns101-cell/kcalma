@@ -1,4 +1,13 @@
 {
+ "arroz cocido": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": true,
+   "nombre": "Arroz, hervido",
+   "ratio": 1.225,
+   "t": "2026-12-03"
+  }
+ },
  "huevo frito": {
   "2d7ff336": {
    "codigo": null,
@@ -42,6 +51,15 @@
    "nombre": "Plátano",
    "ratio": 0.667,
    "t": "2026-12-02"
+  }
+ },
+ "salsa de soja": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": true,
+   "nombre": "Salsa de soja",
+   "ratio": 2.5,
+   "t": "2026-12-03"
   }
  }
 }
