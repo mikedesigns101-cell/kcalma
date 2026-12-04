@@ -22,8 +22,17 @@
    "codigo": null,
    "generico": true,
    "nombre": "Huevo de gallina, frito",
-   "ratio": 1.364,
-   "t": "2026-12-03"
+   "ratio": 1.667,
+   "t": "2026-12-04"
+  }
+ },
+ "jamon cocido": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": true,
+   "nombre": "Pavo, fiambre, bajo en grasa",
+   "ratio": 1.25,
+   "t": "2026-12-04"
   }
  },
  "magdalena": {
@@ -50,7 +59,7 @@
    "generico": true,
    "nombre": "Pan integral, de molde, tostado",
    "ratio": 0.875,
-   "t": "2026-12-02"
+   "t": "2026-12-04"
   }
  },
  "platano": {
