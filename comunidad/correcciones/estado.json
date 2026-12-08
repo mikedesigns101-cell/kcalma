@@ -44,6 +44,15 @@
    "t": "2026-12-02"
   }
  },
+ "mortadela": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": false,
+   "nombre": "Mortadela de cerdo",
+   "ratio": 0.5,
+   "t": "2026-12-08"
+  }
+ },
  "natillas": {
   "6852da1e": {
    "codigo": "8480000223111",
@@ -59,7 +68,7 @@
    "generico": true,
    "nombre": "Pan integral, de molde, tostado",
    "ratio": 0.833,
-   "t": "2026-12-05"
+   "t": "2026-12-08"
   }
  },
  "platano": {
