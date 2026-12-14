@@ -1,0 +1,7 @@
+{
+  "id": "r20",
+  "fecha": "2026-12-14T19:11+01:00",
+  "titulo": "Publicada la 0.12.0",
+  "detalle": "Tu cuenta Kcalma (copia automática en Google Drive y «Recuperar mi cuenta» al cambiar de móvil), puntos y sobres de insignias, el entrenador ajusta las calorías según lo que entrenas, botón «Entrenador», rutina AMRAP sin material y calorías netas en caminar, correr y bici. Hecho a partir de las propuestas #19–#22 y de que Mikel perdiera su historial al cambiar de móvil. Mikel aprobó publicarla.",
+  "tecnico": "Release v0.12.0, versionCode 26, SHA-256 098f3f477fc698954d699f0641c34b7fe607a1a307c027b614468ed1a38ba812. Copia formato 2 (Cuenta.kt, CopiaFormato.kt, CopiaDiaria.kt con WorkManager); actividades.db v2 escala kcal por (MET−1)/MET; Ajuste.porActividad; Puntos.kt, Insignias.kt, AlmacenPuntos.kt."
+}
