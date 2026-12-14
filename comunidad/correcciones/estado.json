@@ -1,4 +1,40 @@
 {
+ "arroz cocido": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": true,
+   "nombre": "Arroz, hervido",
+   "ratio": 1.225,
+   "t": "2026-12-03"
+  }
+ },
+ "bebida energetica": {
+  "2d7ff336": {
+   "codigo": "9002490275501",
+   "generico": false,
+   "nombre": "Redbull the winter edition",
+   "ratio": 1.0,
+   "t": "2026-12-03"
+  }
+ },
+ "huevo frito": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": true,
+   "nombre": "Huevo de gallina, frito",
+   "ratio": 1.667,
+   "t": "2026-12-04"
+  }
+ },
+ "jamon cocido": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": true,
+   "nombre": "Pavo, fiambre, bajo en grasa",
+   "ratio": 1.25,
+   "t": "2026-12-04"
+  }
+ },
  "magdalena": {
   "6852da1e": {
    "codigo": "8402001018824",
@@ -6,6 +42,15 @@
    "nombre": "Magdalenas Hacendado",
    "ratio": 1.0,
    "t": "2026-12-02"
+  }
+ },
+ "mortadela": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": false,
+   "nombre": "Mortadela de cerdo",
+   "ratio": 0.5,
+   "t": "2026-12-08"
   }
  },
  "natillas": {
@@ -22,8 +67,8 @@
    "codigo": null,
    "generico": true,
    "nombre": "Pan integral, de molde, tostado",
-   "ratio": 0.875,
-   "t": "2026-12-02"
+   "ratio": 0.833,
+   "t": "2026-12-08"
   }
  },
  "platano": {
@@ -33,6 +78,15 @@
    "nombre": "Plátano",
    "ratio": 0.667,
    "t": "2026-12-02"
+  }
+ },
+ "salsa de soja": {
+  "2d7ff336": {
+   "codigo": null,
+   "generico": true,
+   "nombre": "Salsa de soja",
+   "ratio": 2.5,
+   "t": "2026-12-03"
   }
  }
 }
