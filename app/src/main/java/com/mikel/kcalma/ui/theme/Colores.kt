@@ -42,6 +42,11 @@ data class Colores(
     val bordeTenue: Color = borde,
     val brillo: Color = Color.Transparent,
     val sombra: Color = Color.Black,
+    /** Rarezas de las insignias de Puntos. */
+    val rarezaComun: Color = Color(0xFF9DB2BD),
+    val rarezaRara: Color = Color(0xFF4D9CFF),
+    val rarezaEpica: Color = Color(0xFFB06BFF),
+    val rarezaLegendaria: Color = Color(0xFFF2BF4B),
 ) {
     val degradado: Brush get() = Brush.linearGradient(listOf(acento, acento2))
 }

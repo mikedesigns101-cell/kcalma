@@ -5,6 +5,7 @@ import com.mikel.kcalma.BuildConfig
 import com.mikel.kcalma.dominio.CifradoGrupo
 import com.mikel.kcalma.dominio.Competicion
 import com.mikel.kcalma.dominio.Competicion.Marca
+import com.mikel.kcalma.dominio.Insignias
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -20,6 +21,7 @@ import java.security.SecureRandom
  */
 class Amigos(contexto: Context) {
     private val prefs = contexto.getSharedPreferences("amigos", Context.MODE_PRIVATE)
+    private val puntos = AlmacenPuntos(contexto)
 
     /** Código normalizado del grupo, o null si no se está en ninguno. */
     val codigo: String? get() = prefs.getString("codigo", null)
@@ -79,6 +81,7 @@ class Amigos(contexto: Context) {
             m.kcalHoy?.let { put("h", it) }
             m.objetivoHoy?.let { put("o", it) }
             if (conMomento) m.momento?.let { put("t", it) }
+            (m.insignia ?: puntos.llevada)?.let { put("i", it) }
             m.dias?.let { dias ->
                 // Del más reciente al más antiguo; se quitan días viejos si no cabe en un comentario razonable
                 var lista = dias.take(Competicion.DIAS_COMIDAS)
@@ -102,6 +105,7 @@ class Amigos(contexto: Context) {
             kcalHoy = if (o.has("h")) o.getInt("h").coerceIn(0, 20_000) else null,
             objetivoHoy = if (o.has("o")) o.getInt("o").coerceIn(0, 20_000) else null,
             momento = if (o.has("t")) o.getLong("t") else null,
+            insignia = o.optString("i").takeIf { id -> Insignias.de(id) != null },
             dias = o.optJSONArray("w")?.let { w ->
                 (0 until minOf(w.length(), Competicion.DIAS_COMIDAS)).mapNotNull { i ->
                     runCatching {

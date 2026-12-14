@@ -132,6 +132,7 @@ private sealed interface Destino {
     data object Antojo : Destino
     data class Movilidad(val sesion: com.mikel.kcalma.dominio.SesionMov, val base: com.mikel.kcalma.dominio.EstadoMov) : Destino
     data object Medidas : Destino
+    data object Coleccion : Destino
     data object Manana : Destino
     /** Caminar, correr y bici con GPS: en directo, resumen, historial y compartir. */
     data class Moverse(val vista: com.mikel.kcalma.ui.actividad.VistaActividad) : Destino
@@ -544,6 +545,15 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         cuenta.ofrecida = true
         com.mikel.kcalma.ui.perfil.DialogoCrearCuenta(amigos.apodo, { n -> ofrecerCuenta = false; pedirArchivoCuenta(n) }) { ofrecerCuenta = false }
     }
+    // Puntos: se recalculan al cambiar de pantalla o de datos; el saldo se descuenta de lo gastado en sobres
+    val almacenPuntos = remember { com.mikel.kcalma.datos.AlmacenPuntos(contexto.applicationContext) }
+    var puntosGanados by remember { mutableStateOf<Int?>(null) }
+    var puntosSaldo by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(pila.size, sesionesE, recorridos, pesos, plan.kcal) {
+        val g = almacenPuntos.ganados(repo.diario, sesionesE, recorridos, pesos, movAlmacen.dias(), plan.kcal)
+        puntosGanados = g
+        puntosSaldo = (g - almacenPuntos.gastado).coerceAtLeast(0)
+    }
 
     BackHandler(enabled = pila.isNotEmpty()) { pila.removeAt(pila.lastIndex) }
     // Al salir del día del historial se vuelve a hoy
@@ -617,6 +627,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         Destino.Antojo -> "Tengo un antojo"
         is Destino.Movilidad -> "Movilidad guiada"
         Destino.Medidas -> "Medidas y fotos"
+        Destino.Coleccion -> "Colección de insignias"
         Destino.Manana -> "Planificar mañana"
         is Destino.Moverse -> d.vista.nombre
     }
@@ -648,6 +659,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onHistorial = { pila.add(Destino.Historial) },
             onAmigos = { pila.add(Destino.Amigos) },
             onMedidas = { pila.add(Destino.Medidas) },
+            puntos = puntosSaldo,
+            onColeccion = { if (puntosGanados != null) pila.add(Destino.Coleccion) },
             onCamara = { pila.add(Destino.Foto(ComidaDia.segunHora(LocalTime.now().hour))) },
         ) else if (pestana == Pestana.ENTRENO) com.mikel.kcalma.ui.entreno.PantallaEntreno(
             seccion = seccion, rutinas = rutinas, sesiones = sesionesE, ajustes = ajustesE,
@@ -916,6 +929,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             )
         }
         Destino.Medidas -> com.mikel.kcalma.ui.progreso.PantallaMedidas(repo.diario, onAtras = { pila.remove(d) })
+        Destino.Coleccion -> com.mikel.kcalma.ui.progreso.PantallaColeccion(puntosGanados ?: 0, almacenPuntos, onAtras = { pila.remove(d) })
         Destino.Manana -> com.mikel.kcalma.ui.hoy.PantallaPlanificar(
             fecha = fecha, objetivoKcal = plan.kcal, entradas = todas,
             onAtras = { pila.remove(d) },

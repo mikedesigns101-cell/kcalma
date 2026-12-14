@@ -77,6 +77,9 @@ fun PantallaProgreso(
     onHistorial: () -> Unit = {},
     onAmigos: () -> Unit = {},
     onMedidas: () -> Unit = {},
+    /** Saldo de puntos; null mientras se calcula. */
+    puntos: Int? = null,
+    onColeccion: () -> Unit = {},
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -107,6 +110,13 @@ fun PantallaProgreso(
                 Text(
                     "Medidas y fotos ›", style = t.tituloTarjeta, color = c.acento,
                     modifier = Modifier.vidrio(RoundedCornerShape(14.dp)).clickable(onClick = onMedidas).padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+            }
+            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Puntos · ${puntos ?: "—"} · " + if (puntos != null && puntos >= 100) "Abrir sobre ›" else "Colección ›",
+                    style = t.tituloTarjeta, color = c.acento,
+                    modifier = Modifier.vidrio(RoundedCornerShape(14.dp)).clickable(onClick = onColeccion).padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
             Spacer(Modifier.height(12.dp))
