@@ -20,7 +20,7 @@ object Copia {
             BuildConfig.VERSION_NAME, System.currentTimeMillis(),
             almacen.exportar(), diario.exportar(), entrenos.exportar(),
             Actividades.de(app).exportar(), AlmacenMovilidad(app).exportar(), Amigos(app).exportar(),
-        ).toString()
+        ).put("cuenta", Cuenta(app).nombre).toString()
     }
 
     suspend fun exportar(contexto: Context, destino: Uri, almacen: AlmacenPerfil, diario: Diario, entrenos: Entrenos) {
@@ -44,6 +44,8 @@ object Copia {
         o.optJSONObject("movilidad")?.let { AlmacenMovilidad(app).importar(it) }
         o.optJSONObject("amigos")?.let { Amigos(app).importar(it) }
         almacen.importar(o.getJSONObject("perfil"))
+        // El nombre de la cuenta viaja en la copia: al recuperarla en otro móvil sigue siendo el mismo
+        o.optString("cuenta").takeIf { it.isNotBlank() }?.let { Cuenta(app).ponerNombre(it) }
         Registro.anotar("Copia importada (formato ${CopiaFormato.formato(o)}, ${o.optString("version")})")
         true
     }

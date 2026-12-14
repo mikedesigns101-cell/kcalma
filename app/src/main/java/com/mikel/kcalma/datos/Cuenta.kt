@@ -47,6 +47,8 @@ class Cuenta(contexto: Context) {
         }.putBoolean("fallo", false).putBoolean("ofrecida", true).apply()
     }
 
+    fun ponerNombre(n: String) { p.edit().putString("nombre", n.trim().take(30)).apply() }
+
     fun desvincular() {
         uri?.let { u -> runCatching { app.contentResolver.releasePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
         p.edit().remove("uri").remove("ultima").remove("intento").remove("fallo").putBoolean("ofrecida", true).apply()
