@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.map
  * Caminatas, carreras y salidas en bici (actividades.db). Cada punto del GPS se guarda al llegar, así que una
  * actividad en curso sobrevive a que Android cierre la app. Los recorridos se guardan solo en el móvil (D88).
  */
-class Actividades private constructor(contexto: Context) : SQLiteOpenHelper(contexto, "actividades.db", null, 1) {
+class Actividades private constructor(contexto: Context) : SQLiteOpenHelper(contexto, "actividades.db", null, 2) {
     companion object {
         @Volatile private var instancia: Actividades? = null
 
@@ -44,7 +44,18 @@ class Actividades private constructor(contexto: Context) : SQLiteOpenHelper(cont
         bd.execSQL("CREATE INDEX idx_puntos_actividad ON puntos(actividad, t)")
     }
 
-    override fun onUpgrade(bd: SQLiteDatabase, antes: Int, ahora: Int) {}
+    override fun onUpgrade(bd: SQLiteDatabase, antes: Int, ahora: Int) {
+        // v2 (0.12.0): las kcal pasan a ser netas, (MET − 1) en lugar de MET (propuesta #19). Las ya guardadas se
+        // escalan por (MET − 1) / MET con la velocidad media de cada una; el desnivel es poco y se escala igual.
+        if (antes < 2) bd.rawQuery("SELECT id, tipo, segundos, metros, kcal FROM actividades", null).use { c ->
+            while (c.moveToNext()) {
+                val met = Recorridos.met(TipoRecorrido.de(c.getString(1)), Recorridos.kmh(c.getDouble(3), c.getLong(2)))
+                if (met <= 0) continue
+                val kcal = (c.getInt(4) * ((met - 1.0).coerceAtLeast(0.0) / met)).toInt()
+                bd.execSQL("UPDATE actividades SET kcal = ? WHERE id = ?", arrayOf<Any>(kcal, c.getLong(0)))
+            }
+        }
+    }
 
     private fun recorrido(c: Cursor) = Recorrido(
         id = c.getLong(0), tipo = TipoRecorrido.de(c.getString(1)), inicio = c.getLong(2),
