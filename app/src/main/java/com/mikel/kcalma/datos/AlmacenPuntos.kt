@@ -54,7 +54,8 @@ class AlmacenPuntos(contexto: Context) {
         val inicio = inicio(hoy)
         val ayer = hoy.minusDays(1)
         var cerrado = p.getString("cerrado", null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: inicio.minusDays(1)
-        var base = p.getInt("base", 0)
+        // Sobre de bienvenida: se empieza con lo justo para abrir el primero
+        var base = p.getInt("base", Puntos.BIENVENIDA)
         var racha = p.getInt("racha", 0)
         val desde = cerrado.plusDays(1)
         if (desde.isAfter(hoy)) return@withContext base

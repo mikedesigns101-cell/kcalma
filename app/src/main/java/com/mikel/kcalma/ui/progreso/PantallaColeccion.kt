@@ -154,7 +154,7 @@ fun PantallaColeccion(ganados: Int, almacen: AlmacenPuntos, onAtras: () -> Unit)
                 Regla("Pesarte", Puntos.PESARSE)
                 Regla("Hacer movilidad guiada", Puntos.MOVILIDAD)
                 Regla("Cada ${Puntos.DIAS_RACHA} días seguidos apuntando", Puntos.RACHA)
-                Text("Cuenta cada día desde que instalaste esta versión; el objetivo puntúa al cerrar el día.", style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 4.dp))
+                Text("El primer sobre es de regalo. Cuenta cada día desde que instalaste esta versión; el objetivo puntúa al cerrar el día.", style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 4.dp))
             }
 
             // Detalle de la tocada

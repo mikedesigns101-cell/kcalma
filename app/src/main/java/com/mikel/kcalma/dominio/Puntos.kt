@@ -16,6 +16,8 @@ object Puntos {
     const val PESARSE = 5
     const val MOVILIDAD = 5
     const val RACHA = 30
+    /** Puntos de partida: el primer sobre es gratis. */
+    const val BIENVENIDA = 100
     const val DIAS_RACHA = 7
     const val MARGEN_OBJETIVO = 0.10
     const val MIN_ACTIVIDAD_SEGUNDOS = 20 * 60L
