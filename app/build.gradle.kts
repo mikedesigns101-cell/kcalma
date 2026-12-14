@@ -77,6 +77,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.datastore:datastore-preferences:1.1.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    // Copia diaria de «Tu cuenta» en segundo plano
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     // Escáner: CameraX + ML Kit incluido en la APK (funciona sin Google Play Services ni conexión)
     val camerax = "1.4.2"
     implementation("androidx.camera:camera-camera2:$camerax")
@@ -91,4 +93,6 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk:13.8.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // org.json real: en los tests unitarios el de Android son solo huecos
+    testImplementation("org.json:json:20240303")
 }

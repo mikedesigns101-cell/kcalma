@@ -503,6 +503,48 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         }
     }
 
+    // ---- Tu cuenta: copia en el archivo del Drive del usuario ----
+    val cuenta = remember { com.mikel.kcalma.datos.Cuenta(contexto.applicationContext) }
+    var estadoCuenta by remember { mutableStateOf(cuenta.estado()) }
+    var nombreCuenta by remember { mutableStateOf("") }
+    var ofrecerCuenta by remember { mutableStateOf(!cuenta.vinculada && !cuenta.ofrecida) }
+    fun copiarCuenta(forzar: Boolean, avisando: Boolean) {
+        alcance.launch {
+            val ok = cuenta.copiar(almacen, repo.diario, repo.entrenos, forzar)
+            estadoCuenta = cuenta.estado()
+            if (avisando) aviso(if (ok) "Copia guardada en tu cuenta" else "No se pudo copiar. Elige el archivo otra vez")
+        }
+    }
+    val crearCuenta = rememberLauncherForActivityResult(com.mikel.kcalma.ui.perfil.CrearArchivoCuenta()) { uri ->
+        if (uri != null) {
+            cuenta.vincular(uri, nombreCuenta)
+            estadoCuenta = cuenta.estado()
+            copiarCuenta(forzar = true, avisando = true)
+        }
+    }
+    val cambiarArchivo = rememberLauncherForActivityResult(com.mikel.kcalma.ui.perfil.CrearArchivoCuenta()) { uri ->
+        if (uri != null) {
+            cuenta.vincular(uri)
+            estadoCuenta = cuenta.estado()
+            copiarCuenta(forzar = true, avisando = true)
+        }
+    }
+    val recuperar = rememberLauncherForActivityResult(com.mikel.kcalma.ui.perfil.ElegirArchivoCuenta()) { uri ->
+        if (uri != null) alcance.launch {
+            runCatching { Copia.importar(contexto, uri, almacen, repo.diario, repo.entrenos) }
+                .onSuccess { ok ->
+                    if (ok) { cuenta.vincular(uri, cuenta.nombre.ifEmpty { amigos.apodo }); estadoCuenta = cuenta.estado() }
+                    aviso(if (ok) "Cuenta recuperada" else "Ese archivo no es una copia de Kcalma")
+                }
+                .onFailure { com.mikel.kcalma.datos.Registro.error("Recuperar cuenta", it); aviso("No se pudo leer la copia") }
+        }
+    }
+    fun pedirArchivoCuenta(nombre: String) { nombreCuenta = nombre; crearCuenta.launch(com.mikel.kcalma.datos.Cuenta.nombreArchivo(nombre)) }
+    if (ofrecerCuenta) {
+        cuenta.ofrecida = true
+        com.mikel.kcalma.ui.perfil.DialogoCrearCuenta(amigos.apodo, { n -> ofrecerCuenta = false; pedirArchivoCuenta(n) }) { ofrecerCuenta = false }
+    }
+
     BackHandler(enabled = pila.isNotEmpty()) { pila.removeAt(pila.lastIndex) }
     // Al salir del día del historial se vuelve a hoy
     LaunchedEffect(pila.size) { if (pila.none { it is Destino.Dia || it is Destino.Manana }) diaPasado = null }
@@ -644,6 +686,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             pesos = pesos,
             claveGuardada = claveGuardada,
             tema = tema.nombre,
+            cuenta = estadoCuenta,
+            nombreSugerido = amigos.apodo,
             podometro = when {
                 !podometro.disponible -> "Sin sensor"
                 podometroOn -> "Encendido · " + "%,d".format(java.util.Locale.US, podometro.pasosHoy()).replace(',', '.') + " hoy"
@@ -684,6 +728,11 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 onGuardarPeso = { kg -> alcance.launch { almacen.guardar(perfil.copy(pesoKg = kg), forzarPesada = true) }; aviso("Peso guardado") },
                 onClave = { pila.add(Destino.Clave) },
                 onBorrarClave = { claves.borrarGemini(); claveGuardada = false; aviso("Clave borrada") },
+                onCrearCuenta = { pedirArchivoCuenta(it) },
+                onCopiarAhora = { copiarCuenta(forzar = true, avisando = true) },
+                onCambiarArchivo = { cambiarArchivo.launch(com.mikel.kcalma.datos.Cuenta.nombreArchivo(cuenta.nombre)) },
+                onRecuperar = { recuperar.launch(Unit) },
+                onDesvincular = { cuenta.desvincular(); estadoCuenta = cuenta.estado(); aviso("Cuenta desvinculada") },
                 onExportar = { exportar.launch("kcalma-copia-${LocalDate.now()}.json") },
                 onImportar = { importar.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
                 onInforme = { informePerfil = true },

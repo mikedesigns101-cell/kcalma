@@ -137,6 +137,28 @@ class Actividades private constructor(contexto: Context) : SQLiteOpenHelper(cont
         return obtener(id)
     }
 
+    /** Para la copia de seguridad: todas las actividades y sus puntos. */
+    fun exportar(): org.json.JSONObject {
+        val bd = readableDatabase
+        return org.json.JSONObject()
+            .put("actividades", bd.rawQuery("SELECT * FROM actividades", null).use { CopiaFormato.filas(it) })
+            .put("puntos", bd.rawQuery("SELECT * FROM puntos", null).use { CopiaFormato.filas(it) })
+    }
+
+    /** Sustituye las actividades por las de la copia (importar dos veces deja lo mismo). */
+    fun importar(o: org.json.JSONObject) {
+        val bd = writableDatabase
+        bd.beginTransaction()
+        try {
+            bd.delete("puntos", null, null)
+            bd.delete("actividades", null, null)
+            CopiaFormato.insertar(bd, "actividades", o.optJSONArray("actividades"))
+            CopiaFormato.insertar(bd, "puntos", o.optJSONArray("puntos"))
+            bd.setTransactionSuccessful()
+        } finally { bd.endTransaction() }
+        avisar()
+    }
+
     fun borrar(id: Long) {
         val bd = writableDatabase
         bd.beginTransaction()

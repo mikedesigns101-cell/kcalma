@@ -82,7 +82,7 @@ import java.util.Locale
 private const val PASOS_TOTALES = 7
 
 @Composable
-fun Onboarding(onTerminar: (Perfil) -> Unit) {
+fun Onboarding(onTerminar: (Perfil) -> Unit, onRecuperar: () -> Unit = {}) {
     var paso by rememberSaveable { mutableIntStateOf(0) }
     var perfil by remember { mutableStateOf(Perfil()) }
     // Los campos de texto se guardan aparte para poder dejarlos vacíos mientras se escribe
@@ -103,7 +103,7 @@ fun Onboarding(onTerminar: (Perfil) -> Unit) {
         label = "onboarding",
     ) { p ->
         when (p) {
-            0 -> Bienvenida { paso = 1 }
+            0 -> Bienvenida(onEmpezar = { paso = 1 }, onRecuperar = onRecuperar)
             1 -> Paso(p, onAtras = { paso-- }, boton = "Siguiente", botonActivo = datosValidos, onBoton = { aplicarDatos(); paso++ }) {
                 BloqueDatos(perfil, campos) { perfil = it }
             }
@@ -160,7 +160,7 @@ private fun Paso(
 }
 
 @Composable
-private fun Bienvenida(onEmpezar: () -> Unit) {
+private fun Bienvenida(onEmpezar: () -> Unit, onRecuperar: () -> Unit) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     Column(
@@ -187,6 +187,10 @@ private fun Bienvenida(onEmpezar: () -> Unit) {
             }
         }
         BotonPrincipal("Empezar · 2 minutos", onEmpezar)
+        Text(
+            "¿Ya usabas Kcalma? Recuperar mi cuenta", style = t.cuerpo, color = c.acento, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 14.dp).clickable(onClick = onRecuperar).padding(8.dp),
+        )
         Text("Tus datos se quedan en tu móvil", style = t.pequeno, color = c.texto3, modifier = Modifier.padding(vertical = 12.dp))
     }
 }
