@@ -116,7 +116,9 @@ fun FichaAlimento(
     }
     val cantidad = texto.replace(',', '.').toDoubleOrNull() ?: 0.0
     val gramos = cantidad * base(unidad)
-    val n = alimento.nutrientes(gramos)
+    // El aceite del cocinado se apunta aparte, pero las cifras de la ficha ya lo incluyen (informe #18)
+    val aceiteG = if (conCocinado && inicial == null) Cocinado.aceitePara(cocinado, alimento, gramos) else 0.0
+    val n = alimento.nutrientes(gramos) + Cocinado.ACEITE.nutrientes(aceiteG)
 
     fun cambiarUnidad(u: Unidad) {
         if (u == unidad) return
@@ -190,13 +192,16 @@ fun FichaAlimento(
             if (conCocinado && inicial == null) {
                 Text("COCINADO", style = t.etiqueta, color = c.texto3, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                 ChipsCocinado(cocinado, { cocinado = it })
-                val aceite = Cocinado.aceitePara(cocinado, alimento, gramos)
+                val aceite = aceiteG
                 if (alimento != elegido) Text(
                     "Se apunta «${alimento.nombre}», que ya está hecho así (${alimento.kcal.roundToInt()} kcal por 100 g).",
                     style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 6.dp),
                 )
                 if (aceite > 0) Text(
-                    "Se añadirán aparte ${decimal(aceite)} g de aceite (${(aceite * Cocinado.ACEITE.kcal / 100).roundToInt()} kcal). Podrás quitarlo o cambiarlo en la comida.",
+                    "Incluye ${decimal(aceite)} g de aceite (${(aceite * Cocinado.ACEITE.kcal / 100).roundToInt()} kcal), que se apunta aparte: podrás quitarlo o cambiarlo en la comida.",
+                    style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 6.dp),
+                ) else if (alimento == elegido && (cocinado == Cocinado.HERVIDO || cocinado == Cocinado.HORNO) && Cocinado.delNombre(alimento.nombre) == null) Text(
+                    "${cocinado.nombre} sin aceite no suma calorías: son las del alimento. Si le echas aceite, elige Plancha o Frito.",
                     style = t.pequeno, color = c.texto3, modifier = Modifier.padding(top = 6.dp),
                 )
                 Spacer(Modifier.padding(top = 8.dp))
