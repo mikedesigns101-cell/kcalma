@@ -1,0 +1,7 @@
+{
+  "id": "r21",
+  "fecha": "2026-12-14T19:28+01:00",
+  "titulo": "Publicada la 0.12.1",
+  "detalle": "Arreglo del informe #18: en la ficha de un alimento, elegir Frito, Plancha o Airfryer no cambiaba las calorías a la vista, porque el aceite se apuntaba aparte. Ahora las kcal y grasas lo incluyen, y hervido u horno explican que no suman. Mikel aprobó el arreglo y la publicación.",
+  "tecnico": "Release v0.12.1, versionCode 27, SHA-256 48c2b47bfd48a05a5e8227646ea4c177aba5b45e0b4c45ab6f7ad1775a71b072. FichaAlimento.kt: n = nutrientes(gramos) + ACEITE.nutrientes(aceitePara(...))."
+}

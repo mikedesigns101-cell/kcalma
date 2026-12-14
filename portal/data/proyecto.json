@@ -8,8 +8,8 @@
     "#E05CC0"
   ],
   "modo": "individual",
-  "ahora": "La 0.12.0 está publicada en GitHub (14/12/2026): «Tu cuenta Kcalma» con copia automática en Google Drive y «Recuperar mi cuenta», puntos y sobres de insignias, el entrenador ajusta las calorías según lo que entrenas, botón «Entrenador», rutina AMRAP sin material y calorías netas en caminar, correr y bici.",
-  "siguiente": "Revisar con Mikel el informe #18 (el cocinado no cambia las calorías en la ficha). Probar en un móvil real la copia en Drive y recuperar la cuenta.",
+  "ahora": "La 0.12.1 está publicada en GitHub (14/12/2026): arregla que el cocinado no cambiaba las calorías en la ficha del alimento. Viene encima de la 0.12.0 (Tu cuenta Kcalma con copia en Google Drive, puntos y sobres, el entrenador ajusta las calorías, botón «Entrenador», AMRAP sin material y calorías netas en caminar, correr y bici).",
+  "siguiente": "Probar en un móvil real la copia en Google Drive y recuperar la cuenta. No hay informes ni propuestas abiertos.",
   "etiquetas": [
     "Android",
     "Kotlin + Compose",
