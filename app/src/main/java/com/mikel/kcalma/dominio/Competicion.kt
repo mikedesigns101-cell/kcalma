@@ -23,6 +23,8 @@ object Competicion {
         val momento: Long? = null,
         /** Lo comido los últimos días; null si esa persona no comparte sus comidas. */
         val dias: List<DiaComido>? = null,
+        /** Id de la insignia que lleva (ver [Insignias]); null si no lleva ninguna o su móvil es antiguo. */
+        val insignia: String? = null,
     ) {
         /** Con pocos días apuntados la media no dice nada: no puntúa en esa lista. */
         val puntuaCercania get() = diasApuntados >= DIAS_MINIMOS

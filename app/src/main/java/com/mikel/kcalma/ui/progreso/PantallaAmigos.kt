@@ -242,6 +242,12 @@ private fun Tarjeta(titulo: String, destacada: Boolean = false, contenido: @Comp
 }
 
 @Composable
+private fun suyaLlevada(): String? {
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    return remember { com.mikel.kcalma.datos.AlmacenPuntos(contexto).llevada }
+}
+
+@Composable
 private fun Clasificacion(titulo: String, puestos: List<Puesto>, yo: String?, destacada: Boolean = false, onVer: (Marca) -> Unit) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -256,10 +262,15 @@ private fun Clasificacion(titulo: String, puestos: List<Puesto>, yo: String?, de
                     Modifier.size(22.dp).clip(CircleShape).background(if (p.posicion == 1) c.acento.copy(alpha = .85f) else c.texto.copy(alpha = .08f)),
                     contentAlignment = Alignment.Center,
                 ) { Text("${p.posicion}", style = t.diminuto, color = if (p.posicion == 1) c.sobreAcento else c.texto2) }
-                Text(
-                    p.marca.apodo + if (mio) " (tú)" else "", style = t.tituloTarjeta, color = if (mio) c.acento else c.texto,
-                    maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                )
+                Row(Modifier.weight(1f).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        p.marca.apodo + if (mio) " (tú)" else "", style = t.tituloTarjeta, color = if (mio) c.acento else c.texto,
+                        maxLines = 1, modifier = Modifier.weight(1f, fill = false),
+                    )
+                    // La mía sale de mis puntos; la de los demás, de lo que publicaron
+                    val insignia = if (mio) p.marca.insignia ?: suyaLlevada() else p.marca.insignia
+                    InsigniaApodo(insignia, Modifier.padding(start = 6.dp))
+                }
                 Text(p.valor, style = t.tituloTarjeta, color = c.texto)
             }
         }

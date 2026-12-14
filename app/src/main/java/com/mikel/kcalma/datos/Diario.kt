@@ -169,6 +169,11 @@ class Diario(private val contexto: Context) : SQLiteOpenHelper(contexto, "diario
                 .mapValues { (_, l) -> l.fold(com.mikel.kcalma.dominio.Nutrientes()) { s, e -> s + e.nutrientes } }
         }.flowOn(Dispatchers.IO)
 
+    /** Por fecha desde [fecha]: cuántas comidas distintas tienen algo apuntado y las kcal (solo lo confirmado). Para Puntos. */
+    fun resumenDesde(fecha: String): Map<String, Pair<Int, Double>> =
+        leerEntradas("fecha >= ?", arrayOf(fecha), "fecha").groupBy { it.fecha }
+            .mapValues { (_, l) -> l.map { it.comida }.distinct().size to l.sumOf { it.nutrientes.kcal } }
+
     /** Lo apuntado en una fecha futura se guarda como planificado (ver [com.mikel.kcalma.dominio.Planificadas]). */
     fun anadir(
         fecha: String, comida: ComidaDia, alimento: Alimento, gramos: Double, unidad: Unidad, cantidad: Double,
