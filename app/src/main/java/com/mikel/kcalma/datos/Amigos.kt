@@ -48,6 +48,21 @@ class Amigos(contexto: Context) {
 
     fun salir() { prefs.edit().remove("codigo").remove("publicado").remove("cache").remove("cacheMs").apply() }
 
+    /** Para la copia de seguridad: el grupo y el identificador de miembro, para seguir siendo el mismo en el grupo. */
+    fun exportar(): JSONObject = JSONObject()
+        .put("codigo", codigo ?: "").put("apodo", apodo).put("miembro", miembro)
+        .put("detalle", compartirDetalle).put("comidas", compartirComidas)
+
+    fun importar(o: JSONObject) {
+        val e = prefs.edit()
+        o.optString("miembro").takeIf { it.isNotEmpty() }?.let { e.putString("miembro", it) }
+        val cod = o.optString("codigo")
+        if (cod.isNotEmpty()) e.putString("codigo", cod).putString("apodo", o.optString("apodo").take(20))
+        else e.remove("codigo")
+        e.putBoolean("detalle", o.optBoolean("detalle", true)).putBoolean("comidas", o.optBoolean("comidas", false))
+            .remove("publicado").remove("cache").remove("cacheMs").apply()
+    }
+
     /** Si se comparte con el grupo el peso perdido y las calorías de hoy. Activo salvo que el usuario lo apague. */
     var compartirDetalle: Boolean
         get() = prefs.getBoolean("detalle", true)

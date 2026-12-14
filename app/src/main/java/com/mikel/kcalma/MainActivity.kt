@@ -41,6 +41,20 @@ object Lanzador {
 class MainActivity : ComponentActivity() {
     companion object { const val ACCION = "accion" }
 
+    private var copiaAlmacen: AlmacenPerfil? = null
+    private var copiaRepo: Repositorio? = null
+
+    /** Al pasar a segundo plano se actualiza la copia de «Tu cuenta» (como mucho cada 30 min). */
+    override fun onStop() {
+        super.onStop()
+        val a = copiaAlmacen ?: return
+        val r = copiaRepo ?: return
+        val app = applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { com.mikel.kcalma.datos.Cuenta(app).copiar(a, r.diario, r.entrenos) }
+        }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(ACCION)?.let { Lanzador.accion.value = it }
@@ -58,6 +72,9 @@ class MainActivity : ComponentActivity() {
         com.mikel.kcalma.avisos.Recordatorios.programarTodos(applicationContext)
         val almacen = AlmacenPerfil(applicationContext)
         val repo = Repositorio(applicationContext)
+        copiaAlmacen = almacen
+        copiaRepo = repo
+        com.mikel.kcalma.datos.CopiaDiaria.programar(applicationContext)
         setContent {
             // El tema se lee antes de pintar nada para que no se vea un instante el de por defecto
             val apariencia by remember {
@@ -75,7 +92,17 @@ class MainActivity : ComponentActivity() {
                 when (val i = inicio) {
                     Inicio.Cargando -> Box(Modifier.fillMaxSize().fondoKcalma())
                     is Inicio.Listo -> if (i.perfil == null) {
-                        Onboarding(onTerminar = { p -> alcance.launch { almacen.guardar(p) } })
+                        val contexto = androidx.compose.ui.platform.LocalContext.current
+                        val recuperar = androidx.activity.compose.rememberLauncherForActivityResult(com.mikel.kcalma.ui.perfil.ElegirArchivoCuenta()) { uri ->
+                            if (uri != null) alcance.launch {
+                                val ok = runCatching { com.mikel.kcalma.datos.Copia.importar(contexto, uri, almacen, repo.diario, repo.entrenos) }
+                                    .onFailure { com.mikel.kcalma.datos.Registro.error("Recuperar cuenta", it) }.getOrDefault(false)
+                                // Al importar el perfil, la app pasa sola de la bienvenida a la pantalla de hoy
+                                if (ok) com.mikel.kcalma.datos.Cuenta(contexto).vincular(uri)
+                                else android.widget.Toast.makeText(contexto, "No se pudo leer esa copia de Kcalma", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        Onboarding(onTerminar = { p -> alcance.launch { almacen.guardar(p) } }, onRecuperar = { recuperar.launch(Unit) })
                     } else {
                         App(i.perfil, repo, almacen, ap.first, ap.second)
                     }

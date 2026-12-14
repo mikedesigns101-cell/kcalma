@@ -100,6 +100,12 @@ class AccionesPerfil(
     val onPodometro: () -> Unit = {},
     val onAmigos: () -> Unit = {},
     val onMejorarCamara: () -> Unit = {},
+    /** Tu cuenta: crear (con el nombre elegido), copiar ya, cambiar de archivo, recuperar de un archivo y desvincular. */
+    val onCrearCuenta: (String) -> Unit = {},
+    val onCopiarAhora: () -> Unit = {},
+    val onCambiarArchivo: () -> Unit = {},
+    val onRecuperar: () -> Unit = {},
+    val onDesvincular: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,6 +125,9 @@ fun PantallaPerfil(
     mejorarCamara: Boolean = true,
     /** Nombre del tema de color elegido. */
     tema: String = "",
+    cuenta: com.mikel.kcalma.datos.EstadoCuenta = com.mikel.kcalma.datos.EstadoCuenta(false, "", "", false),
+    /** Apodo de Amigos, para proponerlo como nombre de la cuenta. */
+    nombreSugerido: String = "",
     onPestana: (Pestana) -> Unit,
     onCamara: () -> Unit,
 ) {
@@ -161,6 +170,30 @@ fun PantallaPerfil(
                 )
             }
 
+            Grupo("Tu cuenta") {
+                if (!cuenta.vinculada) {
+                    Text(
+                        "Crea tu cuenta para no perder tus datos si cambias de móvil.",
+                        style = t.cuerpo, color = c.texto2, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
+                    BotonPrincipal("Crear mi cuenta", { dialogo = "cuenta" }, Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp))
+                    Fila(Ic.COPIA, "Recuperar desde un archivo", "", onClick = acciones.onRecuperar)
+                } else {
+                    Fila(Ic.INFO, cuenta.nombre.ifEmpty { "Tu cuenta" }, "") {}
+                    Text(
+                        "Copia automática en tu Drive · última: ${cuenta.ultima}", style = t.pequeno, color = c.texto2,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                    )
+                    if (cuenta.fallo) Text(
+                        "La última copia falló: elige el archivo otra vez.", style = t.pequeno, color = c.aviso,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                    Fila(Ic.COPIA, "Copiar ahora", "", onClick = acciones.onCopiarAhora)
+                    Fila(Ic.COPIA, "Cambiar archivo", "", onClick = acciones.onCambiarArchivo)
+                    Fila(Ic.COPIA, "Recuperar desde un archivo", "") { dialogo = "recuperar" }
+                    Fila(Ic.ALERTA, "Desvincular", "") { dialogo = "desvincular" }
+                }
+            }
             Grupo("App") {
                 Fila(Ic.COPIA, "Actualizar Kcalma", "v${BuildConfig.VERSION_NAME}", onClick = acciones.onActualizar)
                 Fila(Ic.PALETA, "Apariencia", tema, onClick = acciones.onApariencia)
@@ -214,6 +247,18 @@ fun PantallaPerfil(
     }
 
     when (dialogo) {
+        "cuenta" -> DialogoCrearCuenta(nombreSugerido, { n -> dialogo = null; acciones.onCrearCuenta(n) }) { dialogo = null }
+        "recuperar" -> Dialogo(
+            "¿Recuperar desde un archivo?",
+            "Se sustituirán tus datos de este móvil por los de la copia, y la cuenta seguirá copiando en ese mismo archivo. No se puede deshacer.",
+            "Elegir archivo" to { dialogo = null; acciones.onRecuperar() },
+            null,
+        ) { dialogo = null }
+        "desvincular" -> Dialogo(
+            "¿Desvincular tu cuenta?", "La app dejará de copiar. El archivo que ya está en tu Drive no se borra.",
+            "Desvincular" to { dialogo = null; acciones.onDesvincular() },
+            null,
+        ) { dialogo = null }
         "clave" -> Dialogo(
             "Clave de Gemini", "Está guardada cifrada en este móvil. ¿Qué quieres hacer?",
             "Cambiar clave" to { dialogo = null; acciones.onClave() },

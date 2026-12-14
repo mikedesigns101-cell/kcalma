@@ -21,6 +21,18 @@ class AlmacenMovilidad(contexto: Context) {
     /** Días en que se hizo una sesión (los últimos 60), para marcar la semana. */
     fun dias(): Set<LocalDate> = (p.getString("dias", "") ?: "").split(',').mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.toSet()
 
+    /** Para la copia de seguridad. */
+    fun exportar(): org.json.JSONObject = org.json.JSONObject()
+        .put("nivel", p.getInt("nivel", 1)).put("puntos", p.getInt("puntos", 0)).put("racha", p.getInt("racha", 0))
+        .put("ultima", p.getString("ultima", null) ?: "").put("dias", p.getString("dias", "") ?: "")
+
+    fun importar(o: org.json.JSONObject) {
+        p.edit()
+            .putInt("nivel", o.optInt("nivel", 1)).putInt("puntos", o.optInt("puntos", 0)).putInt("racha", o.optInt("racha", 0))
+            .putString("ultima", o.optString("ultima").ifEmpty { null }).putString("dias", o.optString("dias", ""))
+            .apply()
+    }
+
     fun guardar(e: EstadoMov, hoy: LocalDate) {
         val dias = (dias() + hoy).sortedDescending().take(60)
         p.edit()
