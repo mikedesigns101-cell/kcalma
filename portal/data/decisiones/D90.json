@@ -1,0 +1,13 @@
+{
+  "id": "D90",
+  "estado": "decidida",
+  "fecha": "2026-12-14T19:03+01:00",
+  "fechaRespuesta": "2026-12-14T19:03+01:00",
+  "pregunta": "¿Cómo se cuentan las calorías de caminar, correr y bici?",
+  "opciones": [
+    "MET brutos (como hasta la 0.11.1)",
+    "MET netos: restar el gasto en reposo"
+  ],
+  "respuesta": "Netas: (MET − 1) × peso × horas, más el desnivel. Las actividades ya guardadas se pasan a netas al actualizar.",
+  "porque": "Propuesta #19: 2 h 30 min de caminata daban unas 800 kcal. El basal ya está en el plan, así que se contaba dos veces."
+}

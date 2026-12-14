@@ -1,0 +1,14 @@
+{
+  "id": "D89",
+  "estado": "decidida",
+  "fecha": "2026-12-14T19:03+01:00",
+  "fechaRespuesta": "2026-12-14T19:03+01:00",
+  "pregunta": "¿Cómo se guarda la cuenta de cada persona para no perder el historial al cambiar de móvil?",
+  "opciones": [
+    "Servidor propio con usuario y contraseña",
+    "Copia cifrada en el repositorio de GitHub",
+    "Archivo de copia en el Google Drive del usuario, al día solo"
+  ],
+  "respuesta": "«Tu cuenta Kcalma»: un archivo de copia que el usuario guarda en su Google Drive y que la app mantiene al día sola (al salir de la app, como mucho cada 30 min, y una vez al día). En un móvil nuevo: «¿Ya usabas Kcalma? Recuperar mi cuenta» y se elige ese archivo. Lleva perfil, peso, diario, entrenos, actividades, movilidad y el grupo de Amigos (sigues siendo el mismo miembro). Nunca la clave de Gemini ni las fotos.",
+  "porque": "Mikel perdió su historial al cambiar de móvil y pidió el 14/12/2026 una forma de registrarse, dejando la decisión a Claude («no hace falta que me preguntes»). Sin servidor y sin subir datos de salud a sitios públicos: el archivo queda en la cuenta de Google de cada uno."
+}
