@@ -287,6 +287,24 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
 
     // ---- Entrenador IA: los números los calcula Entrenador; Gemini elige y redacta; Cambios valida ----
     val propuestaIa = remember(ajustesE.propuesta) { Coach.propuestaDe(ajustesE.propuesta)?.takeIf { it.semana == Entrenador.semana() } }
+    fun aceptarActividad(p: Ajuste.PorActividad) {
+        alcance.launch { almacen.guardar(perfil.copy(diasEjercicio = p.diasNuevos)); almacen.responderPropuesta(null) }
+        aviso("Plan cambiado a ${p.kcalNueva} kcal/día")
+    }
+    @Composable fun TarjetaAjusteActividadHoy(p: Ajuste.PorActividad, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier.padding(bottom = 14.dp)) =
+        com.mikel.kcalma.ui.hoy.TarjetaAjusteActividad(p, { aceptarActividad(p) }, { alcance.launch { almacen.responderPropuesta(null) } }, modifier)
+    // Días distintos con entreno terminado o actividad de 20 min o más (para el entrenador: calorías según lo que entrenas)
+    val diasActivos = remember(sesionesE, recorridos) {
+        val zona = java.time.ZoneId.systemDefault()
+        (sesionesE.filter { it.terminada }.map { java.time.Instant.ofEpochMilli(it.inicio).atZone(zona).toLocalDate() } +
+            recorridos.filter { it.segundos >= 20 * 60 }.map { com.mikel.kcalma.dominio.Recorridos.fecha(it.inicio) }).toSet()
+    }
+    val propuestaActividad = remember(perfil, dias, diasActivos, ultimaPropuesta, propuesta) {
+        val u = ultimaPropuesta
+        val reciente = u != null && runCatching { LocalDate.parse(u).plusDays(7) > LocalDate.now() }.getOrDefault(false)
+        if (u == "" || reciente || propuesta != null) null
+        else Ajuste.porActividad(perfil, diasActivos, dias.keys.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull())
+    }
     var cargandoPropuesta by remember { mutableStateOf(false) }
     var errorPropuesta by remember { mutableStateOf<String?>(null) }
     val chat = remember { mutableStateListOf<MensajeChat>() }
@@ -309,6 +327,13 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             if (hace4 != null && pesos.size > 1) append(" El ${hace4.fecha} pesaba ${hace4.kg} kg.")
             append("\n${perfil.sexo.name.lowercase().replaceFirstChar { it.uppercase() }}, ${perfil.edad} años, ${perfil.alturaCm} cm. Dice que entrena ${perfil.diasEjercicio} días por semana.")
             pasosHoy?.let { append("\nPasos de hoy (Health Connect): $it.") }
+            val hace28 = LocalDate.parse(hoy).minusDays(28)
+            val activos = diasActivos.count { it >= hace28 }
+            val rec28 = recorridos.filter { com.mikel.kcalma.dominio.Recorridos.fecha(it.inicio) >= hace28 }
+            append("\nÚltimas 4 semanas: $activos días con entreno o actividad de 20 min o más.")
+            if (rec28.isNotEmpty()) append(" Actividades con GPS: ${rec28.size}, ${"%.1f".format(rec28.sumOf { it.metros } / 1000).replace('.', ',')} km y ${rec28.sumOf { it.kcal }} kcal en total.")
+            propuesta?.let { append("\nKcalma calcula que su gasto real es ${it.gastoReal} kcal y propone pasar de ${it.kcalActual} a ${it.kcalNueva} kcal/día (se le enseña aparte; coméntalo en el resumen).") }
+            propuestaActividad?.let { append("\nKcalma propone pasar de ${it.kcalActual} a ${it.kcalNueva} kcal/día porque entrena ${"%.1f".format(it.diasReales).replace('.', ',')} días por semana y no ${it.diasDeclarados} (se le enseña aparte; coméntalo en el resumen).") }
         }
         return Entrenador.contexto(Entrenador.estadisticas(sesionesE, rutinas, perfil), rutinas, nutricion)
     }
@@ -330,7 +355,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                     }.distinct().take(3)
                     val p = Coach.Propuesta(Entrenador.semana(), r.valor.first, cambios)
                     withContext(hiloEntreno) { entrenos.guardarAjuste("propuesta", Coach.json(p)) }
-                    if (cambios.isNotEmpty()) pila.add(Destino.Propuesta)
+                    if (cambios.isNotEmpty() || propuesta != null || propuestaActividad != null) pila.add(Destino.Propuesta)
                 }
                 else -> errorPropuesta = errorIa(r)
             }
@@ -595,7 +620,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onChat = { pila.add(Destino.Chat) },
             entrenador = {
                 com.mikel.kcalma.ui.entreno.TarjetaEntrenador(
-                    propuestaIa, propuestaIa?.let { p -> p.pendientes.count { Cambios.validar(p.cambios[it], rutinas) != null } } ?: 0,
+                    propuestaIa, (propuestaIa?.let { p -> p.pendientes.count { Cambios.validar(p.cambios[it], rutinas) != null } } ?: 0) +
+                        (if (propuestaIa != null && (propuesta != null || propuestaActividad != null)) 1 else 0),
                     cargandoPropuesta, errorPropuesta, sesionesE.count { it.terminada },
                     onPedir = { pedirPropuesta() }, onVer = { pila.add(Destino.Propuesta) },
                 )
@@ -710,7 +736,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                         onAhoraNo = { alcance.launch { almacen.responderPropuesta(null) } },
                     )
                 }
-            },
+            } ?: propuestaActividad?.let { p -> { TarjetaAjusteActividadHoy(p) } },
             aviso = nueva?.let { v ->
                 {
                     TarjetaActualizacion(
@@ -780,6 +806,15 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                     aviso(if (ids.size == 1) "Rutina cambiada" else "${ids.size} cambios hechos")
                 },
                 onDescartar = { resolver(it) },
+                calorias = propuesta?.let { pp ->
+                    {
+                        TarjetaAjuste(
+                            pp,
+                            onAceptar = { alcance.launch { almacen.responderPropuesta(pp.nuevaCorreccion) }; aviso("Plan cambiado a ${pp.kcalNueva} kcal/día") },
+                            onAhoraNo = { alcance.launch { almacen.responderPropuesta(null) } },
+                        )
+                    }
+                } ?: propuestaActividad?.let { pp -> { TarjetaAjusteActividadHoy(pp, androidx.compose.ui.Modifier) } },
             )
         } ?: LaunchedEffect(d) { pila.remove(d) }
         Destino.Antojo -> com.mikel.kcalma.ui.entreno.PantallaAntojo(

@@ -113,14 +113,14 @@ class RecorridoTest {
         // Caminata de la maqueta: 4,86 km, 52:30, +38 m, 80 kg
         val llano = Recorridos.kcal(TipoRecorrido.CAMINAR, 4860.0, 3150, 0.0, 80.0)
         val conCuesta = Recorridos.kcal(TipoRecorrido.CAMINAR, 4860.0, 3150, 38.0, 80.0)
-        // 5,55 km/h → MET 4,25 · 80 kg · 0,875 h = 298
-        assertEquals(298, llano)
+        // 5,55 km/h → (MET 4,26 − 1 en reposo) · 80 kg · 0,875 h = 228
+        assertEquals(228, llano)
         // + 1,8 ml/kg/m · 38 m · 80 kg · 5 kcal/l = 27
         assertEquals(llano + 27, conCuesta)
         // Proporcional al peso
         assertEquals(llano / 2.0, Recorridos.kcal(TipoRecorrido.CAMINAR, 4860.0, 3150, 0.0, 40.0).toDouble(), 1.0)
-        // Correr 5 km en 30 min (10 km/h): MET 9,99 · 80 · 0,5 = 400
-        assertEquals(400, Recorridos.kcal(TipoRecorrido.CORRER, 5000.0, 1800, 0.0, 80.0))
+        // Correr 5 km en 30 min (10 km/h): (MET 9,99 − 1) · 80 · 0,5 = 360
+        assertEquals(360, Recorridos.kcal(TipoRecorrido.CORRER, 5000.0, 1800, 0.0, 80.0))
         assertEquals(0, Recorridos.kcal(TipoRecorrido.BICI, 0.0, 0, 0.0, 80.0))
         // Bici: 100 m de subida con 80 kg ≈ 75 kcal extra
         assertEquals(75.0, Recorridos.kcalSubida(TipoRecorrido.BICI, 100.0, 80.0), 1.0)

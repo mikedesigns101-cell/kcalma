@@ -181,11 +181,14 @@ object Recorridos {
         TipoRecorrido.BICI -> pesoKg * 9.81 * desnivel / (0.25 * 4184)
     }
 
-    /** kcal = MET (tipo y velocidad) × peso × horas, más lo que cuesta el desnivel. */
+    /**
+     * kcal netas = (MET − 1) × peso × horas, más lo que cuesta el desnivel. Se resta 1 MET (estar en reposo) porque
+     * el gasto del día ya cuenta el metabolismo basal: si no, una caminata larga se contaba de más (propuesta #19).
+     */
     fun kcal(tipo: TipoRecorrido, metros: Double, segundos: Long, desnivel: Double, pesoKg: Double): Int {
         if (segundos <= 0) return 0
         val horas = segundos / 3600.0
-        return (met(tipo, kmh(metros, segundos)) * pesoKg * horas + kcalSubida(tipo, desnivel, pesoKg)).roundToInt()
+        return ((met(tipo, kmh(metros, segundos)) - 1.0).coerceAtLeast(0.0) * pesoKg * horas + kcalSubida(tipo, desnivel, pesoKg)).roundToInt()
     }
 
     /**
@@ -195,7 +198,7 @@ object Recorridos {
     fun esfuerzo(kcal: Int, segundos: Long, pesoKg: Double): Int {
         if (segundos <= 0 || pesoKg <= 0) return 1
         val minutos = segundos / 60.0
-        val metMedio = kcal / pesoKg / (segundos / 3600.0)
+        val metMedio = kcal / pesoKg / (segundos / 3600.0) + 1.0 // las kcal son netas: se suma el MET de reposo
         return sqrt(metMedio * minutos / 10).roundToInt().coerceIn(1, 10)
     }
 

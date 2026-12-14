@@ -142,6 +142,8 @@ private fun TarjetaCambio(c0: Cambio, rutina: Rutina?, estado: Int, onAceptar: (
 fun PantallaPropuesta(
     propuesta: Coach.Propuesta, rutinas: List<Rutina>, datos: Entrenador.Estadisticas,
     onAtras: () -> Unit, onAceptar: (List<Int>) -> Unit, onDescartar: (List<Int>) -> Unit,
+    /** Ajuste de calorías calculado por Kcalma (por peso o por lo que de verdad entrenas), si lo hay. */
+    calorias: (@Composable () -> Unit)? = null,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -151,7 +153,8 @@ fun PantallaPropuesta(
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = MARGEN, end = MARGEN, bottom = 150.dp)) {
             item { BarraSuperior("‹", onAtras, "Propuesta de la semana") }
             if (propuesta.resumen.isNotBlank()) item { Text(propuesta.resumen, style = t.cuerpo, color = c.texto2, modifier = Modifier.padding(bottom = 12.dp)) }
-            if (pendientes.isEmpty()) item {
+            if (calorias != null) item { Box(Modifier.padding(bottom = 8.dp)) { calorias() } }
+            if (pendientes.isEmpty() && calorias == null) item {
                 Text(
                     "No queda nada pendiente esta semana.", style = t.cuerpo, color = c.texto2,
                     modifier = Modifier.fillMaxWidth().vidrio(RoundedCornerShape(18.dp)).padding(14.dp),

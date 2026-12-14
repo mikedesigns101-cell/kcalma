@@ -417,5 +417,10 @@ object Rutinas {
             ),
             descripcion = "Solo con tu peso",
         ),
+        Rutina(
+            "p_casa_amrap", "AMRAP sin material", Seccion.CASA,
+            listOf(b("sentadilla_libre", 1, 15, 15, 0), b("flexiones", 1, 10, 10, 0), b("puente_gluteo", 1, 15, 15, 0), b("burpee", 1, 5, 5, 0)),
+            formato = Formato.AMRAP, minutos = 20, descripcion = "Máximas rondas en 20 min: sentadilla, flexión, puente y burpee",
+        ),
     )
 }

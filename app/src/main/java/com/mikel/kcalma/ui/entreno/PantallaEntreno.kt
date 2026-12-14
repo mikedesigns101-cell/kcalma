@@ -122,7 +122,14 @@ fun PantallaEntreno(
             item {
                 Row(lateral.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Entreno", style = t.tituloGrande, color = c.texto, modifier = Modifier.weight(1f))
-                    com.mikel.kcalma.ui.componentes.BotonCristal(Ic.CHAT, onChat)
+                    // Con texto: solo el icono no se veía (propuesta #22)
+                    Row(
+                        Modifier.vidrio(RoundedCornerShape(50)).clickable(onClick = onChat).padding(horizontal = 14.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icono(Ic.CHAT, tamano = 17.dp, color = c.acento)
+                        Text("Entrenador", style = t.etiqueta, color = c.texto, modifier = Modifier.padding(start = 7.dp))
+                    }
                 }
             }
             if (moverse != null) item { Box(lateral) { moverse() } }

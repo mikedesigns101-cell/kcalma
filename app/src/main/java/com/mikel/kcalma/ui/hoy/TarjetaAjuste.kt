@@ -65,3 +65,37 @@ fun TarjetaAjuste(p: Propuesta, onAceptar: () -> Unit, onAhoraNo: () -> Unit) {
     }
 }
 
+
+/**
+ * Propuesta por lo que de verdad se entrena (propuesta #21): el perfil dice unos días de ejercicio y las últimas
+ * semanas dicen otros. Las cifras las calcula [com.mikel.kcalma.dominio.Ajuste.porActividad].
+ */
+@Composable
+fun TarjetaAjusteActividad(p: com.mikel.kcalma.dominio.Ajuste.PorActividad, onAceptar: () -> Unit, onAhoraNo: () -> Unit, modifier: Modifier = Modifier) {
+    val c = KcalmaTheme.colores
+    val t = KcalmaTheme.tipo
+    val forma = RoundedCornerShape(16.dp)
+    val mas = p.diasNuevos > p.diasDeclarados
+    val reales = "%.1f".format(Locale.US, p.diasReales).replace('.', ',').removeSuffix(",0")
+    Column(modifier.fillMaxWidth().vidrio(forma, resaltado = true).padding(14.dp)) {
+        Text(if (mas) "Entrenas más de lo que dice tu plan" else "Entrenas menos de lo que dice tu plan", style = t.tituloTarjeta, color = c.texto)
+        Text(buildAnnotatedString {
+            append("Tu plan cuenta con ${p.diasDeclarados} ${if (p.diasDeclarados == 1) "día" else "días"} de ejercicio a la semana. Las últimas semanas has hecho ")
+            withStyle(SpanStyle(color = c.texto)) { append("$reales por semana") }
+            append(" entre entrenos y actividades de 20 minutos o más.")
+        }, style = t.pequeno, color = c.texto2, modifier = Modifier.padding(top = 4.dp))
+        Text(buildAnnotatedString {
+            append("Con ${p.diasNuevos} ${if (p.diasNuevos == 1) "día" else "días"}: ")
+            withStyle(SpanStyle(color = c.acento)) { append("${miles(p.kcalNueva)} kcal/día") }
+            append(" (ahora ${miles(p.kcalActual)}).")
+        }, style = t.pequeno, color = c.texto2, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BotonPrincipal("Cambiar a ${miles(p.kcalNueva)}", onAceptar, Modifier.weight(1f))
+            val f = RoundedCornerShape(13.dp)
+            Text(
+                "Ahora no", style = t.titulo, color = c.texto2, textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f).clip(f).border(1.dp, c.borde, f).clickable(onClick = onAhoraNo).padding(vertical = 13.dp),
+            )
+        }
+    }
+}

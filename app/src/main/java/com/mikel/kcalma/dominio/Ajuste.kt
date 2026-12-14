@@ -79,4 +79,28 @@ object Ajuste {
         val den = x.sumOf { (it - mx) * (it - mx) }
         return if (den == 0.0) 0.0 else num / den
     }
+
+    /** Propuesta por actividad: el perfil dice [diasDeclarados] días de ejercicio a la semana y en realidad hay [diasReales]. */
+    data class PorActividad(val diasDeclarados: Int, val diasReales: Double, val diasNuevos: Int, val kcalActual: Int, val kcalNueva: Int)
+
+    /** Diferencia mínima (días por semana) para proponer el cambio. */
+    const val UMBRAL_DIAS = 1.5
+
+    /**
+     * Si no hay pesadas para el ajuste por peso, el entrenador mira lo que de verdad se entrena (propuesta #21): días
+     * distintos con entreno terminado o actividad de 20 min o más en las últimas 4 semanas, contra los días del perfil.
+     * Solo si hay 3 semanas de uso como mínimo ([primerDia]) y la diferencia es de 1,5 días por semana o más.
+     */
+    fun porActividad(perfil: Perfil, diasActivos: Set<LocalDate>, primerDia: LocalDate?, hoy: LocalDate = LocalDate.now()): PorActividad? {
+        if (perfil.kcalManual != null || primerDia == null || primerDia > hoy.minusDays(21)) return null
+        val desde = hoy.minusDays(VENTANA_DIAS)
+        val semanas = ChronoUnit.DAYS.between(maxOf(desde, primerDia), hoy) / 7.0
+        val reales = diasActivos.count { it >= desde && it < hoy } / semanas
+        if (abs(reales - perfil.diasEjercicio) < UMBRAL_DIAS) return null
+        val nuevos = reales.roundToInt().coerceIn(0, 7)
+        val actual = Calculadora.calcular(perfil).kcal
+        val nueva = Calculadora.calcular(perfil.copy(diasEjercicio = nuevos)).kcal
+        if (nueva == actual) return null
+        return PorActividad(perfil.diasEjercicio, reales, nuevos, actual, nueva)
+    }
 }
