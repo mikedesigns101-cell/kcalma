@@ -126,6 +126,11 @@ fun PantallaHoy(
     onAntojo: (() -> Unit)? = null,
     /** Tarjeta «Movilidad de hoy». */
     movilidad: (@Composable () -> Unit)? = null,
+    /** Pasos de hoy (propuesta #23); null = no hay de dónde contarlos. [fuentePasos] dice de dónde salen. */
+    pasos: Long? = null,
+    fuentePasos: String = "",
+    mostrarPasos: Boolean = false,
+    onPasos: () -> Unit = {},
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
@@ -175,6 +180,7 @@ fun PantallaHoy(
                 }
             }
             item { Box(lateral.entrada(2)) { FilaMacros(macros) } }
+            if (mostrarPasos) item { Box(lateral.padding(bottom = 9.dp)) { TarjetaPasos(pasos, fuentePasos, onPasos) } }
             if (entreno != null) item { Box(lateral.padding(bottom = 9.dp)) { entreno() } }
             if (movilidad != null) item { Box(lateral.padding(bottom = 9.dp)) { movilidad() } }
             if (tarjeta != null) item { Box(lateral) { tarjeta() } }
@@ -193,6 +199,38 @@ fun PantallaHoy(
             }
         }
         BarraInferior(Modifier.align(Alignment.BottomCenter), Pestana.HOY, onPestana, onCamara)
+    }
+}
+
+/** Pasos de hoy con la barra hasta el objetivo; sin podómetro ni Health Connect, invita a encender uno. */
+@Composable
+private fun TarjetaPasos(pasos: Long?, fuente: String, onClick: () -> Unit) {
+    val c = KcalmaTheme.colores
+    val t = KcalmaTheme.tipo
+    val objetivo = com.mikel.kcalma.avisos.NotificacionPasos.OBJETIVO
+    Row(
+        Modifier.fillMaxWidth().vidrio(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BurbujaIcono(Ic.PASOS)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            if (pasos == null) {
+                Text("Cuenta tus pasos", style = t.tituloTarjeta, color = c.texto)
+                Text("Toca para usar el podómetro del móvil, o conecta Google Fit con Health Connect en Perfil.", style = t.pequeno, color = c.texto2)
+            } else {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(com.mikel.kcalma.avisos.NotificacionPasos.miles(pasos), style = t.tituloTarjeta, color = c.texto)
+                    Text(" pasos hoy", style = t.pequeno, color = c.texto2, modifier = Modifier.padding(bottom = 1.dp))
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        if (pasos >= objetivo) "¡Objetivo cumplido!" else "de ${com.mikel.kcalma.avisos.NotificacionPasos.miles(objetivo)}",
+                        style = t.pequeno, color = if (pasos >= objetivo) c.verde else c.texto3,
+                    )
+                }
+                Box(Modifier.padding(top = 6.dp)) { BarraProgreso(pasos.toFloat() / objetivo, if (pasos >= objetivo) c.verde else c.acento) }
+                if (fuente.isNotEmpty()) Text(fuente, style = t.diminuto, color = c.texto3, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
     }
 }
 

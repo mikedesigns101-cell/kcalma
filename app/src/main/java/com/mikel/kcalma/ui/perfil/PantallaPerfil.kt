@@ -99,6 +99,8 @@ class AccionesPerfil(
     val onApariencia: () -> Unit = {},
     val onPodometro: () -> Unit = {},
     val onAmigos: () -> Unit = {},
+    val onPasosEnHoy: () -> Unit = {},
+    val onNotiPasos: () -> Unit = {},
     val onMejorarCamara: () -> Unit = {},
     /** Tu cuenta: crear (con el nombre elegido), copiar ya, cambiar de archivo, recuperar de un archivo y desvincular. */
     val onCrearCuenta: (String) -> Unit = {},
@@ -121,6 +123,9 @@ fun PantallaPerfil(
     podometro: String = "",
     /** Resumen del grupo de amigos («2.º este mes», «Sin grupo»). */
     amigos: String = "",
+    /** Tarjeta de pasos en Hoy y notificación fija de pasos (propuesta #23). */
+    pasosEnHoy: Boolean = true,
+    notiPasos: Boolean = false,
     /** Si se mandan las correcciones de la foto para mejorar la cámara. */
     mejorarCamara: Boolean = true,
     /** Nombre del tema de color elegido. */
@@ -214,8 +219,10 @@ fun PantallaPerfil(
             }
             Grupo("Avisos y móvil") {
                 Fila(Ic.AVISOS, "Recordatorios", "Comidas y peso", onClick = acciones.onRecordatorios)
-                Fila(Ic.PASOS, "Pasos y ejercicio", actividad, onClick = acciones.onActividad)
+                Fila(Ic.PASOS, "Google Fit y Health Connect", actividad, onClick = acciones.onActividad)
                 Fila(Ic.RAYO, "Podómetro del móvil", podometro, onClick = acciones.onPodometro)
+                Fila(Ic.PASOS, "Pasos en Hoy", if (pasosEnHoy) "Se ven" else "Ocultos", valorColor = if (pasosEnHoy) c.verde else null, onClick = acciones.onPasosEnHoy)
+                Fila(Ic.AVISOS, "Notificación de pasos", if (notiPasos) "Encendida" else "Apagada", valorColor = if (notiPasos) c.verde else null, onClick = acciones.onNotiPasos)
                 Fila(Ic.TROFEO, "Amigos", amigos, onClick = acciones.onAmigos)
             }
             Grupo("Foto con IA") {

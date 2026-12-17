@@ -168,6 +168,9 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     var pasosHoy by remember { mutableStateOf<Long?>(null) }
     val podometro = remember { com.mikel.kcalma.datos.Podometro(contexto.applicationContext) }
     var podometroOn by remember { mutableStateOf(podometro.activado) }
+    // Pasos en Hoy y en la notificación fija (propuesta #23): se encienden y apagan en Perfil
+    var pasosEnHoy by remember { mutableStateOf(com.mikel.kcalma.avisos.NotificacionPasos.enHoy(contexto)) }
+    var notiPasos by remember { mutableStateOf(com.mikel.kcalma.avisos.NotificacionPasos.activada(contexto)) }
     // Actividades con GPS (D87): sus kcal se suman y sus pasos no cuentan dos veces
     val recorridos by remember { com.mikel.kcalma.datos.Actividades.de(contexto).terminadas() }.collectAsState(initial = emptyList())
     val recorridosHoy = recorridos.filter { com.mikel.kcalma.dominio.Recorridos.fecha(it.inicio).toString() == hoy }
@@ -211,7 +214,12 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         val deSalud = if (estadoSalud == Salud.Estado.CONECTADO) salud.pasosHoy() else null
         val delMovil = if (podometroOn) { podometro.leer(); podometro.pasosHoy() } else null
         pasosHoy = listOfNotNull(deSalud, delMovil).maxOrNull()
+        pasosHoy?.let { p -> withContext(Dispatchers.IO) { com.mikel.kcalma.avisos.NotificacionPasos.actualizar(contexto, p) } }
         pasosHoy?.let { WidgetHoy.guardarEjercicio(contexto, com.mikel.kcalma.dominio.Recorridos.ejercicioDelDia(perfil, it, recorridosHoy)); WidgetHoy.refrescar(contexto) }
+    }
+    val pedirNotiPasos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+        if (concedido) { notiPasos = true; com.mikel.kcalma.avisos.NotificacionPasos.activar(contexto, true); aviso("Notificación de pasos encendida") }
+        else aviso("Sin permiso de notificaciones no se puede enseñar")
     }
     val pedirPasos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         if (concedido) { podometro.activar(); podometroOn = true; ultimaSalud = 0; aviso("Podómetro encendido") }
@@ -707,6 +715,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                 else -> "Apagado"
             },
             amigos = if (grupo == null) "Sin grupo" else "Competición del mes",
+            pasosEnHoy = pasosEnHoy,
+            notiPasos = notiPasos,
             mejorarCamara = mejorarCamara,
             actividad = when (estadoSalud) {
                 Salud.Estado.CONECTADO -> pasosHoy?.let { "%,d pasos hoy".format(java.util.Locale.US, it).replace(',', '.') } ?: "Conectado"
@@ -726,10 +736,20 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                     }
                 },
                 onAmigos = { pila.add(Destino.Amigos) },
+                onPasosEnHoy = { pasosEnHoy = !pasosEnHoy; com.mikel.kcalma.avisos.NotificacionPasos.ponerEnHoy(contexto, pasosEnHoy) },
+                onNotiPasos = {
+                    if (!notiPasos && !com.mikel.kcalma.avisos.Recordatorios.permisoNotificaciones(contexto) && android.os.Build.VERSION.SDK_INT >= 33) {
+                        pedirNotiPasos.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        notiPasos = !notiPasos
+                        com.mikel.kcalma.avisos.NotificacionPasos.activar(contexto, notiPasos)
+                        aviso(if (notiPasos) "Notificación de pasos encendida" else "Notificación de pasos apagada")
+                    }
+                },
                 onMejorarCamara = { repo.correcciones.activo = !mejorarCamara; mejorarCamara = !mejorarCamara },
                 onActividad = {
                     when (estadoSalud) {
-                        Salud.Estado.CONECTADO -> aviso("Conectado con Health Connect. Se suma la mitad de lo que camines de más.")
+                        Salud.Estado.CONECTADO -> aviso("Conectado. Para Google Fit: en Fit, Perfil → Ajustes → Health Connect, deja que comparta los pasos.")
                         Salud.Estado.SIN_PERMISO -> runCatching { pedirSalud.launch(salud.permisos) }.onFailure { aviso("No se pudo abrir Health Connect") }
                         Salud.Estado.HAY_QUE_INSTALAR -> runCatching {
                             contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")))
@@ -790,6 +810,22 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             onVerIdeas = { comidaIdeas = null; pestana = Pestana.IDEAS },
             ejercicio = ejercicio,
             detalleEjercicio = com.mikel.kcalma.ui.actividad.textoEjercicio(pasosHoy, recorridosHoy, ejercicio),
+            mostrarPasos = pasosEnHoy,
+            pasos = pasosHoy,
+            fuentePasos = when {
+                estadoSalud == Salud.Estado.CONECTADO && podometroOn -> "Health Connect y podómetro del móvil"
+                estadoSalud == Salud.Estado.CONECTADO -> "Health Connect (Google Fit, reloj…)"
+                podometroOn -> "Podómetro del móvil"
+                else -> ""
+            },
+            onPasos = {
+                when {
+                    pasosHoy != null -> pestana = Pestana.PERFIL
+                    podometro.disponible && podometro.conPermiso() -> { podometro.activar(); podometroOn = true; ultimaSalud = 0; aviso("Podómetro encendido") }
+                    podometro.disponible -> pedirPasos.launch(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                    else -> pestana = Pestana.PERFIL
+                }
+            },
             tarjeta = propuesta?.let { p ->
                 {
                     TarjetaAjuste(
