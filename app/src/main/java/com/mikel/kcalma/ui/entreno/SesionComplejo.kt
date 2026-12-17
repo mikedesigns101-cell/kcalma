@@ -59,7 +59,8 @@ internal fun SesionComplejo(
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
-    val bloques = rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null }
+    // Fijados al empezar la sesión: si un ejercicio dejara de resolverse a mitad, no se desplazan planes, filas ni kilos que van por posición
+    val bloques = remember(sesion.id) { rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null } }
     if (bloques.isEmpty()) return
     val ejercicios = bloques.map { Ejercicios.porId(it.ejercicio)!! }
     // Una ronda está hecha cuando están marcados todos sus ejercicios; cada uno se marca con su propio toque

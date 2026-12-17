@@ -35,12 +35,13 @@ object Ejercicios {
     private val versionEstado = androidx.compose.runtime.mutableIntStateOf(0)
     val version: Int get() = versionEstado.intValue
 
-    /** Pone los ejercicios propios y de la comunidad. Un id del catálogo nunca se pisa. */
-    fun ponerExtra(lista: List<Ejercicio>) {
+    /** Pone los ejercicios propios y de la comunidad (y los [retenidos], solo por id). Un id del catálogo nunca se pisa. */
+    fun ponerExtra(lista: List<Ejercicio>, retenidos: List<Ejercicio> = emptyList()) {
         val ids = CATALOGO.map { it.id }.toSet()
         val limpia = lista.filter { it.id !in ids }.distinctBy { it.id }
         extra = limpia
-        extraPorId = limpia.associateBy { it.id }
+        // Los retenidos (de la comunidad, ya retirados pero en uso) se resuelven por id pero no salen en `todos`
+        extraPorId = (retenidos.filter { it.id !in ids } + limpia).associateBy { it.id }
         versionEstado.intValue++
     }
     private val BASE: List<Ejercicio> = listOf(

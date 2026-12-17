@@ -63,6 +63,13 @@ object EjerciciosPropios {
         }
     }
 
+    /** Materiales que caben en cada sección (los mismos que usa [Ejercicios.de]). */
+    fun materialesDe(s: Seccion): List<Material> = when (s) {
+        Seccion.KETTLEBELL -> listOf(Material.KETTLEBELL, Material.CUERPO)
+        Seccion.CASA -> listOf(Material.CUERPO, Material.MANCUERNAS, Material.KETTLEBELL)
+        Seccion.GIMNASIO -> Material.entries
+    }
+
     /** Cuánto sube el peso al progresar, según el material (igual que en el catálogo). */
     fun saltoDe(m: Material) = when (m) { Material.MAQUINA -> 5.0; Material.MANCUERNAS -> 2.0; Material.CUERPO -> 0.0; else -> 2.5 }
 

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,19 +46,24 @@ import com.mikel.kcalma.ui.theme.KcalmaTheme
 @Composable
 fun PantallaCrearEjercicio(
     inicial: Ejercicio?, nombreInicial: String, onAtras: () -> Unit, onGuardar: (Ejercicio, Boolean) -> Unit,
+    /** Al editar: si ya se mandó a la comunidad (no se vuelve a mandar) o si espera en la cola de envío. */
+    yaEnviado: Boolean = false, pendiente: Boolean = false,
+    /** Materiales que se ofrecen (desde el editor de rutinas, los de su sección). */
+    materiales: List<Material> = Material.entries,
 ) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
-    var nombre by remember { mutableStateOf(inicial?.nombre ?: nombreInicial.trim().take(EjerciciosPropios.NOMBRE_MAX)) }
-    var material by remember { mutableStateOf(inicial?.material ?: Material.CUERPO) }
-    var principales by remember { mutableStateOf(inicial?.principales ?: emptySet()) }
-    var secundarios by remember { mutableStateOf(inicial?.secundarios ?: emptySet()) }
-    var patron by remember { mutableStateOf(inicial?.patron) }
-    var porLado by remember { mutableStateOf(inicial?.porLado ?: false) }
-    var porTiempo by remember { mutableStateOf(inicial?.porTiempo ?: false) }
-    var pasos by remember { mutableStateOf((inicial?.pasos?.map { it.first } ?: emptyList()).let { it + List(EjerciciosPropios.MAX_PASOS - it.size) { "" } }) }
-    var error by remember { mutableStateOf(inicial?.error ?: "") }
-    var compartir by remember { mutableStateOf(true) }
+    var nombre by rememberSaveable { mutableStateOf(inicial?.nombre ?: nombreInicial.trim().take(EjerciciosPropios.NOMBRE_MAX)) }
+    var material by rememberSaveable { mutableStateOf(inicial?.material ?: materiales.firstOrNull { it == Material.CUERPO } ?: materiales.first()) }
+    var principales by rememberSaveable { mutableStateOf(inicial?.principales ?: emptySet()) }
+    var secundarios by rememberSaveable { mutableStateOf(inicial?.secundarios ?: emptySet()) }
+    var patron by rememberSaveable { mutableStateOf(inicial?.patron) }
+    var porLado by rememberSaveable { mutableStateOf(inicial?.porLado ?: false) }
+    var porTiempo by rememberSaveable { mutableStateOf(inicial?.porTiempo ?: false) }
+    var pasos by rememberSaveable { mutableStateOf((inicial?.pasos?.map { it.first } ?: emptyList()).let { it + List(EjerciciosPropios.MAX_PASOS - it.size) { "" } }) }
+    var error by rememberSaveable { mutableStateOf(inicial?.error ?: "") }
+    // Al crear, marcada. Al editar, solo si ya esperaba en la cola: editar nunca comparte por sorpresa
+    var compartir by rememberSaveable { mutableStateOf(inicial == null || pendiente) }
     // Mientras no elija el tipo de movimiento, se propone uno según el músculo principal
     val patronEfectivo = patron ?: EjerciciosPropios.patronPorDefecto(principales, material)
     val motivo = EjerciciosPropios.motivo(nombre, principales, secundarios, patronEfectivo, pasos, error)
@@ -69,7 +75,7 @@ fun PantallaCrearEjercicio(
             Campo(nombre, "Por ejemplo: Remo con toalla", EjerciciosPropios.NOMBRE_MAX) { nombre = it }
 
             Etiqueta("Material")
-            FilaChips { Material.entries.forEach { m -> ChipSeleccion(m.nombre, if (m == material) EstadoChip.SI else EstadoChip.NEUTRO) { material = m } } }
+            FilaChips { materiales.forEach { m -> ChipSeleccion(m.nombre, if (m == material) EstadoChip.SI else EstadoChip.NEUTRO) { material = m } } }
 
             Etiqueta("Músculos principales")
             FilaChips {
@@ -109,7 +115,9 @@ fun PantallaCrearEjercicio(
             Etiqueta("Error típico (opcional)")
             Campo(error, "Lo que más se suele hacer mal", EjerciciosPropios.MAX_LINEA) { error = it }
 
-            if (inicial?.propio != false) {
+            if (inicial != null && yaEnviado) {
+                Text("Los cambios no se vuelven a enviar a la comunidad.", style = t.pequeno, color = c.texto2, modifier = Modifier.padding(top = 14.dp))
+            } else if (inicial?.propio != false) {
                 Row(
                     Modifier.padding(top = 14.dp).fillMaxWidth().vidrio(RoundedCornerShape(16.dp)).clickable { compartir = !compartir }.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,

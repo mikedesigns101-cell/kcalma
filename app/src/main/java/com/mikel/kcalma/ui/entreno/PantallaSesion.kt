@@ -180,7 +180,8 @@ private fun SesionSeries(
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     val contexto = LocalContext.current
-    val bloques = rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null }
+    // Fijados al empezar la sesión: si un ejercicio dejara de resolverse a mitad, no se desplazan planes, filas ni kilos que van por posición
+    val bloques = remember(sesion.id) { rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null } }
     var actual by rememberSaveable { mutableIntStateOf(0) }
     var finDescanso by rememberSaveable { mutableLongStateOf(0L) }
     var avisado by rememberSaveable { mutableStateOf(true) }
@@ -416,7 +417,8 @@ private fun SesionTiempo(
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     val contexto = LocalContext.current
-    val bloques = rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null }
+    // Fijados al empezar la sesión: si un ejercicio dejara de resolverse a mitad, no se desplazan planes, filas ni kilos que van por posición
+    val bloques = remember(sesion.id) { rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null } }
     if (bloques.isEmpty()) return
     val total = rutina.minutos.coerceAtLeast(1) * 60_000L
     val pasado = (reloj - sesion.inicio).coerceIn(0, total)
@@ -534,7 +536,8 @@ private fun SesionIntervalos(
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     val contexto = LocalContext.current
-    val bloques = rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null }
+    // Fijados al empezar la sesión: si un ejercicio dejara de resolverse a mitad, no se desplazan planes, filas ni kilos que van por posición
+    val bloques = remember(sesion.id) { rutina.bloques.filter { Ejercicios.porId(it.ejercicio) != null } }
     if (bloques.isEmpty()) return
     val kilos = kilosIniciales(sesion, bloques, sesiones, ajustes)
     val fase = rutina.fase((reloj - sesion.inicio).coerceAtLeast(0))

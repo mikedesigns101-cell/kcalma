@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.mikel.kcalma.dominio.BloqueRutina
 import com.mikel.kcalma.dominio.Ejercicios
+import com.mikel.kcalma.dominio.EjerciciosPropios
 import com.mikel.kcalma.dominio.Formato
 import com.mikel.kcalma.dominio.Rutina
 import com.mikel.kcalma.ui.componentes.BotonPrincipal
@@ -63,7 +64,7 @@ fun PantallaEditorRutina(
     val t = KcalmaTheme.tipo
     var r by remember { mutableStateOf(inicial) }
     var anadir by remember { mutableStateOf(false) }
-    var crearNombre by remember { mutableStateOf<String?>(null) }
+    var crearNombre by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val lateral = Modifier.padding(horizontal = MARGEN)
     fun bloques(f: (MutableList<BloqueRutina>) -> Unit) { r = r.copy(bloques = r.bloques.toMutableList().also(f)) }
     val (p, s) = r.musculos()
@@ -215,6 +216,7 @@ fun PantallaEditorRutina(
         Box(Modifier.fillMaxSize()) {
             PantallaCrearEjercicio(
                 inicial = null, nombreInicial = nombreIni, onAtras = { crearNombre = null },
+                materiales = EjerciciosPropios.materialesDe(r.seccion),
                 onGuardar = { e, compartir ->
                     onCrearEjercicio(e, compartir)
                     bloques { it.add(BloqueRutina(e.id, repsMin = if (e.porTiempo) 30 else 8, repsMax = if (e.porTiempo) 60 else 12, descanso = if (e.conPeso) 120 else 60)) }

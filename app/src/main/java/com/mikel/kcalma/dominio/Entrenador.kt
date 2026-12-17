@@ -65,11 +65,14 @@ object Entrenador {
             appendLine("- ${r.id} · ${r.nombre} · ${r.seccion.nombre} · días ${r.dias.sorted().joinToString(",").ifEmpty { "ninguno" }}")
             r.bloques.forEach { b -> appendLine("    ${b.ejercicio}: ${b.series} × ${Ejercicios.porId(b.ejercicio)?.rango(b.repsMin, b.repsMax) ?: "${b.repsMin}-${b.repsMax}"}, descanso ${b.descanso} s") }
         }
-        val tiempo = Ejercicios.todos.filter { it.porTiempo }
+        // A la IA no se le mandan los ejercicios de otros usuarios, salvo los que ya estás usando en rutinas o sesiones
+        val enUso = rutinas.flatMap { r -> r.bloques.map { it.ejercicio } }.toSet() + e.marcas.keys + e.estancados.keys
+        fun visible(x: Ejercicio) = !x.deComunidad || x.id in enUso
+        val tiempo = Ejercicios.todos.filter { it.porTiempo && visible(it) }
         appendLine("Estos ejercicios son por tiempo: sus min y max son segundos, no repeticiones (p. ej. 30-60 s): " + tiempo.joinToString { it.id } + ".")
         appendLine()
         Seccion.entries.forEach { s ->
-            appendLine("Ejercicios que existen para ${s.nombre} (id = nombre): " + Ejercicios.de(s).joinToString("; ") { "${it.id} = ${it.nombre}" })
+            appendLine("Ejercicios que existen para ${s.nombre} (id = nombre): " + Ejercicios.de(s).filter(::visible).joinToString("; ") { "${it.id} = ${it.nombre}" })
         }
     }
 

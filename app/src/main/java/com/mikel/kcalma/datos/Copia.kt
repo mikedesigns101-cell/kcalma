@@ -21,7 +21,8 @@ object Copia {
             almacen.exportar(), diario.exportar(), entrenos.exportar(),
             Actividades.de(app).exportar(), AlmacenMovilidad(app).exportar(), Amigos(app).exportar(),
         ).put("cuenta", Cuenta(app).nombre).put("puntos", AlmacenPuntos(app).exportar())
-            .put("ejercicios", AlmacenEjercicios.de(app).exportar()).toString()
+            .put("ejercicios", AlmacenEjercicios.de(app).exportar())
+            .put("ejercicios_comunidad", AlmacenEjercicios.de(app).exportarComunidadEnUso()).toString()
     }
 
     suspend fun exportar(contexto: Context, destino: Uri, almacen: AlmacenPerfil, diario: Diario, entrenos: Entrenos) {
@@ -46,6 +47,7 @@ object Copia {
         o.optJSONObject("amigos")?.let { Amigos(app).importar(it) }
         // Campo opcional (0.13): las copias anteriores no lo traen y los ejercicios propios del móvil se quedan
         AlmacenEjercicios.de(app).importar(o.optJSONArray("ejercicios"))
+        AlmacenEjercicios.de(app).importarComunidadEnUso(o.optJSONArray("ejercicios_comunidad"))
         o.optJSONObject("puntos")?.let { AlmacenPuntos(app).importar(it) }
         almacen.importar(o.getJSONObject("perfil"))
         // El nombre de la cuenta viaja en la copia: al recuperarla en otro móvil sigue siendo el mismo

@@ -7,6 +7,7 @@ import com.mikel.kcalma.dominio.Compartidos
 import com.mikel.kcalma.dominio.Ejercicio
 import com.mikel.kcalma.dominio.EjerciciosPropios
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,6 +72,17 @@ object Comunidad {
         val ok = GitHub.incidencia("Ejercicio: ${e.nombre.take(60)}", "```json\n${EjerciciosPropios.paraEnviar(e).toString(1)}\n```\nKcalma ${BuildConfig.VERSION_NAME}", "ejercicio")
         Registro.anotar("Ejercicio compartido ${e.id}: ${if (ok) "enviado" else "no enviado"}")
         return ok
+    }
+
+    private val envioEjercicios = kotlinx.coroutines.sync.Mutex()
+
+    /** Manda los ejercicios propios que esperan en la cola. Los que fallan se quedan para la próxima (al arrancar o al sincronizar). */
+    suspend fun enviarEjerciciosPendientes(almacen: AlmacenEjercicios) = envioEjercicios.withLock {
+        for (id in almacen.pendientes()) {
+            val e = almacen.propios().firstOrNull { it.id == id }
+            if (e == null || almacen.yaEnviado(id)) { almacen.desencolar(id); continue }
+            if (enviarEjercicio(e)) { almacen.marcarEnviado(id); almacen.desencolar(id) }
+        }
     }
 
     /** Avisa de que un ejercicio de la comunidad está mal: se retira para todos hasta que se revise, y de este móvil ya. */

@@ -128,4 +128,21 @@ class EjerciciosPropiosTest {
     @Test fun normalizar_ignora_tildes_mayusculas_y_signos() {
         assertEquals(EjerciciosPropios.normalizar("Sentadilla búlgara"), EjerciciosPropios.normalizar(" sentadilla  BULGARA!"))
     }
+
+    @Test fun un_retenido_se_resuelve_por_id_pero_no_sale_en_la_lista() {
+        Ejercicios.ponerExtra(emptyList(), listOf(ejemplo("c_7")))
+        try {
+            assertEquals("Remo con toalla", Ejercicios.porId("c_7")?.nombre)
+            assertTrue(Ejercicios.todos.none { it.id == "c_7" })
+        } finally { Ejercicios.ponerExtra(emptyList()) }
+        assertNull(Ejercicios.porId("c_7"))
+    }
+
+    @Test fun los_materiales_del_formulario_siguen_la_seccion() {
+        assertEquals(listOf(Material.KETTLEBELL, Material.CUERPO), EjerciciosPropios.materialesDe(Seccion.KETTLEBELL))
+        assertTrue(Material.BARRA !in EjerciciosPropios.materialesDe(Seccion.CASA))
+        assertEquals(Material.entries, EjerciciosPropios.materialesDe(Seccion.GIMNASIO))
+        // Lo que se crea con esos materiales aparece en la propia sección
+        Seccion.entries.forEach { s -> EjerciciosPropios.materialesDe(s).forEach { m -> assertTrue(m in Material.entries) } }
+    }
 }

@@ -150,7 +150,14 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     /** Guarda un ejercicio propio (al momento en biblioteca y editor) y, si se pide y no se mandó ya, lo comparte. */
     fun guardarEjercicio(e: com.mikel.kcalma.dominio.Ejercicio, compartir: Boolean) {
         almacenEj.guardar(e)
-        if (compartir && !almacenEj.yaEnviado(e.id)) alcance.launch { if (com.mikel.kcalma.datos.Comunidad.enviarEjercicio(e)) almacenEj.marcarEnviado(e.id) }
+        // Editar uno ya enviado o uno no compartido nunca lo manda; si no hay conexión, queda en cola y se reintenta
+        if (almacenEj.yaEnviado(e.id)) return
+        if (!compartir) { almacenEj.desencolar(e.id); return }
+        almacenEj.encolar(e.id)
+        alcance.launch {
+            com.mikel.kcalma.datos.Comunidad.enviarEjerciciosPendientes(almacenEj)
+            if (e.id in almacenEj.pendientes()) Toast.makeText(contexto, "Se compartirá cuando haya conexión", Toast.LENGTH_SHORT).show()
+        }
     }
     // Movilidad: sus propias SharedPreferences; no cuenta como entreno
     val movAlmacen = remember { com.mikel.kcalma.datos.AlmacenMovilidad(contexto) }
@@ -199,6 +206,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             val v = actualizador.comprobar(); if (descarga == null) nueva = v
             com.mikel.kcalma.datos.Comunidad.sincronizar(contexto.applicationContext, repo.diario)
             com.mikel.kcalma.datos.Comunidad.sincronizarEjercicios(contexto.applicationContext)
+            com.mikel.kcalma.datos.Comunidad.enviarEjerciciosPendientes(com.mikel.kcalma.datos.AlmacenEjercicios.de(contexto))
             repo.correcciones.sincronizar()
             repo.correcciones.enviarPendientes()
         }
@@ -228,7 +236,10 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         pasosHoy?.let { WidgetHoy.guardarEjercicio(contexto, com.mikel.kcalma.dominio.Recorridos.ejercicioDelDia(perfil, it, recorridosHoy)); WidgetHoy.refrescar(contexto) }
     }
     val pedirNotiPasos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
-        if (concedido) { notiPasos = true; com.mikel.kcalma.avisos.NotificacionPasos.activar(contexto, true); aviso("Notificación de pasos encendida") }
+        if (concedido) {
+            notiPasos = true; com.mikel.kcalma.avisos.NotificacionPasos.activar(contexto, true)
+            aviso(if (androidx.core.app.NotificationManagerCompat.from(contexto).areNotificationsEnabled()) "Notificación de pasos encendida" else "Activa las notificaciones de Kcalma en los ajustes del móvil")
+        }
         else aviso("Sin permiso de notificaciones no se puede enseñar")
     }
     val pedirPasos = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
@@ -289,6 +300,10 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     val entrenos = repo.entrenos
     val rutinas by remember { entrenos.rutinas() }.collectAsState(initial = emptyList())
     val sesionesE by remember { entrenos.sesiones() }.collectAsState(initial = emptyList())
+    // Los ejercicios de la comunidad que uso no desaparecen si más tarde se retiran de la lista
+    LaunchedEffect(rutinas, sesionesE) {
+        withContext(Dispatchers.IO) { almacenEj.registrarUsados(rutinas.flatMap { r -> r.bloques.map { it.ejercicio } }.toSet() + sesionesE.flatMap { s -> s.series.map { it.ejercicio } }) }
+    }
     val ajustesE by remember { entrenos.ajustes() }.collectAsState(initial = com.mikel.kcalma.datos.AjustesEntreno())
     val hiloEntreno = remember { java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher() }
     var seccion by rememberSaveable { mutableStateOf(com.mikel.kcalma.dominio.Seccion.GIMNASIO) }
@@ -754,7 +769,11 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                     } else {
                         notiPasos = !notiPasos
                         com.mikel.kcalma.avisos.NotificacionPasos.activar(contexto, notiPasos)
-                        aviso(if (notiPasos) "Notificación de pasos encendida" else "Notificación de pasos apagada")
+                        aviso(
+                            if (!notiPasos) "Notificación de pasos apagada"
+                            else if (!androidx.core.app.NotificationManagerCompat.from(contexto).areNotificationsEnabled()) "Activa las notificaciones de Kcalma en los ajustes del móvil"
+                            else "Notificación de pasos encendida",
+                        )
                     }
                 },
                 onMejorarCamara = { repo.correcciones.activo = !mejorarCamara; mejorarCamara = !mejorarCamara },
@@ -784,7 +803,10 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                     aviso("Buscando actualizaciones…")
                     // De paso se baja ya la lista de alimentos de la comunidad, sin esperar al día siguiente
                     alcance.launch { com.mikel.kcalma.datos.Comunidad.sincronizar(contexto.applicationContext, repo.diario, forzar = true) }
-                    alcance.launch { com.mikel.kcalma.datos.Comunidad.sincronizarEjercicios(contexto.applicationContext, forzar = true) }
+                    alcance.launch {
+                        com.mikel.kcalma.datos.Comunidad.sincronizarEjercicios(contexto.applicationContext, forzar = true)
+                        com.mikel.kcalma.datos.Comunidad.enviarEjerciciosPendientes(almacenEj)
+                    }
                     alcance.launch {
                         val v = actualizador.comprobar(forzar = true)
                         if (v == null) aviso("Tienes la última versión (${com.mikel.kcalma.BuildConfig.VERSION_NAME})")
@@ -1006,6 +1028,8 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         is Destino.CrearEjercicio -> com.mikel.kcalma.ui.entreno.PantallaCrearEjercicio(
             inicial = d.editar?.let { com.mikel.kcalma.dominio.Ejercicios.porId(it) },
             nombreInicial = d.nombre,
+            yaEnviado = d.editar != null && almacenEj.yaEnviado(d.editar),
+            pendiente = d.editar != null && d.editar in almacenEj.pendientes(),
             onAtras = { pila.remove(d) },
             onGuardar = { e, compartir -> guardarEjercicio(e, compartir); pila.remove(d); aviso("Ejercicio guardado") },
         )
