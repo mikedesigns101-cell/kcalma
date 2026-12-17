@@ -24,6 +24,7 @@ import com.mikel.kcalma.dominio.Musculo.TRICEPS
 import com.mikel.kcalma.dominio.Patron.BISAGRA
 import com.mikel.kcalma.dominio.Patron.CLEAN
 import com.mikel.kcalma.dominio.Patron.CRUNCH
+import com.mikel.kcalma.dominio.Patron.HALO
 import com.mikel.kcalma.dominio.Patron.CURL
 import com.mikel.kcalma.dominio.Patron.CURL_PIERNA
 import com.mikel.kcalma.dominio.Patron.DOMINADA
@@ -211,7 +212,7 @@ internal object EjerciciosMas {
             "Cadera arriba,|cuerpo en V invertida;Baja la cabeza hacia el suelo;Empuja", "Bajar con el pecho en vez de la cabeza."),
         e("kb_press_rodillas", "Press de kettlebell de rodillas", KETTLEBELL, PRESS_VERTICAL, setOf(HOMBRO), setOf(ABDOMEN, TRICEPS),
             "Medio arrodillado,|kettlebell en rack;Empuja arriba sin arquear;Baja al rack", "Inclinarte hacia un lado.", porLado = true),
-        e("kb_halo", "Halo con kettlebell", KETTLEBELL, PRESS_VERTICAL, setOf(HOMBRO), setOf(TRAPECIO, ABDOMEN),
+        e("kb_halo", "Halo con kettlebell", KETTLEBELL, HALO, setOf(HOMBRO), setOf(TRAPECIO, ABDOMEN),
             "Kettlebell boca abajo delante de la cara;Rodea la cabeza|despacio;Cambia de sentido", "Mover el tronco."),
         e("kb_turkish", "Levantamiento turco", KETTLEBELL, PLANCHA, setOf(HOMBRO, ABDOMEN), setOf(GLUTEO, OBLICUOS),
             "Tumbado con la kettlebell arriba;Levántate por pasos|sin quitar la vista;Vuelve igual al suelo", "Doblar el codo de la kettlebell.", porLado = true),
@@ -299,6 +300,8 @@ internal object EjerciciosMas {
             "Tumbado, kettlebell al pecho;Sube hasta sentarte;Baja despacio", "Tirar del cuello."),
         e("kb_suitcase", "Peso muerto maleta", KETTLEBELL, BISAGRA, setOf(GLUTEO, OBLICUOS), setOf(ISQUIOS, ANTEBRAZO),
             "Kettlebell a un lado;Baja con la espalda recta|sin inclinarte;Sube", "Torcerse hacia la kettlebell.", porLado = true),
+        e("kb_pull_through", "Pull-through con kettlebell", KETTLEBELL, PLANCHA, setOf(ABDOMEN, OBLICUOS), setOf(HOMBRO, GLUTEO),
+            "Plancha alta,|kettlebell a un lado;Con la otra mano,|arrástrala por debajo al otro lado;Cambia de mano y vuelve", "Girar la cadera al arrastrar.", porLado = true),
         e("kb_sentadilla_salto", "Sentadilla con salto y kettlebell", KETTLEBELL, SALTO, setOf(CUADRICEPS, GLUTEO), setOf(GEMELOS),
             "Kettlebell al pecho;Baja y salta;Cae suave", "Caer rígido."),
 

@@ -18,6 +18,8 @@ enum class Patron {
     ELEVACION, FONDOS, EXTENSION_PIERNA, ESCALADOR, SALTO,
     /** Cardio sin material (0.11). */
     TIJERA, PASO_TIJERA, RODILLAS, MARCHA, PATADA_GLUTEO, BOXEO, LATERAL,
+    /** La pesa rodea la cabeza (0.13). */
+    HALO,
     /** Solo de las rutinas de movilidad. */
     GATO, ROT_TORACICA, SENTADO, SENT_PROFUNDA, CIRCULO_BRAZOS, INCLINACION, PIERNA_BALANCEO, TOBILLO, ROT_SUELO,
 }
