@@ -1,0 +1,7 @@
+{
+  "id": "r23",
+  "fecha": "2026-12-17T19:58+01:00",
+  "titulo": "Publicada la 0.13.1",
+  "detalle": "Arreglo: en el móvil de Mikel la app descargaba la actualización y no se instalaba. Android pedía confirmar la instalación y la app no podía enseñar esa confirmación desde segundo plano. Ahora se abre al volver a Kcalma y sale una notificación que la abre. Esta vez hay que instalarla a mano desde GitHub. Sin probar en dispositivo.",
+  "tecnico": "Release v0.13.1, versionCode 29, SHA-256 55146729dc3dd9e258eef1e88282fd72cc98f18cd88d52ae382d50788edec0c0. Actualizador.avisarPendiente/abrirPendiente, MainActivity.onResume/onPause, canal de notificación actualizaciones."
+}

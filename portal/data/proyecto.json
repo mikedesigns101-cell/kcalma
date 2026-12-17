@@ -8,8 +8,8 @@
     "#E05CC0"
   ],
   "modo": "individual",
-  "ahora": "La 0.13.0 está publicada en GitHub (17/12/2026): crear ejercicios propios y compartirlos con la comunidad, pasos de hoy en Hoy y en una notificación, Google Fit por Health Connect, pull-through con kettlebell y la animación del halo.",
-  "siguiente": "Probar la 0.13.0 en un móvil real: crear y compartir un ejercicio, la tarjeta y la notificación de pasos. El emulador no arranca hasta que se reactive la virtualización de Windows.",
+  "ahora": "La 0.13.1 está publicada en GitHub (17/12/2026): todo lo de la 0.13.0 más el arreglo de las actualizaciones que se descargaban y no se instalaban.",
+  "siguiente": "Mikel instala la 0.13.1 a mano y prueba en su móvil: crear y compartir un ejercicio, la tarjeta y la notificación de pasos, y que la próxima actualización se instale desde la app.",
   "etiquetas": [
     "Android",
     "Kotlin + Compose",
