@@ -55,6 +55,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Si una actualización espera a que el usuario la confirme, se abre al volver a Kcalma. */
+    override fun onResume() {
+        super.onResume()
+        com.mikel.kcalma.datos.Actualizador.enPrimerPlano = true
+        com.mikel.kcalma.datos.Actualizador.abrirPendiente(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        com.mikel.kcalma.datos.Actualizador.enPrimerPlano = false
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(ACCION)?.let { Lanzador.accion.value = it }

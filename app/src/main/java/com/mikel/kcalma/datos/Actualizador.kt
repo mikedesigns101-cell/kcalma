@@ -146,12 +146,56 @@ class Actualizador(private val contexto: Context) {
 
         /** Plan B: el instalador clásico de Android, que siempre pregunta. */
         fun abrirInstalador(contexto: Context, archivo: File) {
-            val uri = FileProvider.getUriForFile(contexto, "${contexto.packageName}.archivos", archivo)
-            contexto.startActivity(
-                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            contexto.startActivity(intentInstalador(contexto, archivo))
         }
+
+        fun intentInstalador(contexto: Context, archivo: File): Intent {
+            val uri = FileProvider.getUriForFile(contexto, "${contexto.packageName}.archivos", archivo)
+            return Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        /**
+         * Pantalla de Android que falta por abrir para terminar la actualización. Desde un receptor en segundo plano
+         * Android 10+ no deja abrirla (pasa si Kcalma se instaló desde el navegador: Android pide confirmar y la
+         * confirmación nunca salía). Se guarda aquí, se abre en cuanto Kcalma vuelve a primer plano y se avisa con una
+         * notificación que la abre con un toque.
+         */
+        @Volatile var pendiente: Intent? = null
+
+        /** Lo llama MainActivity al volver a primer plano. */
+        fun abrirPendiente(contexto: Context) {
+            val i = pendiente ?: return
+            pendiente = null
+            runCatching { contexto.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { Registro.error("Abrir instalación pendiente", it) }
+            androidx.core.app.NotificationManagerCompat.from(contexto).cancel(NOTIFICACION)
+        }
+
+        /** Lo pone MainActivity: con Kcalma en pantalla Android sí deja abrir la confirmación al momento. */
+        @Volatile var enPrimerPlano = false
+
+        fun avisarPendiente(contexto: Context, i: Intent) {
+            if (enPrimerPlano) {
+                val ok = runCatching { contexto.startActivity(Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+                if (ok) return
+            }
+            pendiente = i
+            if (com.mikel.kcalma.avisos.Recordatorios.permisoNotificaciones(contexto)) runCatching {
+                if (Build.VERSION.SDK_INT >= 26) contexto.getSystemService(android.app.NotificationManager::class.java)?.createNotificationChannel(
+                    android.app.NotificationChannel("actualizaciones", "Actualizaciones", android.app.NotificationManager.IMPORTANCE_HIGH),
+                )
+                val pi = PendingIntent.getActivity(contexto, NOTIFICACION, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                val n = androidx.core.app.NotificationCompat.Builder(contexto, "actualizaciones")
+                    .setSmallIcon(com.mikel.kcalma.R.drawable.ic_notificacion)
+                    .setContentTitle("Termina de actualizar Kcalma")
+                    .setContentText("Toca para confirmar la instalación.")
+                    .setContentIntent(pi).setAutoCancel(true)
+                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH).build()
+                androidx.core.app.NotificationManagerCompat.from(contexto).notify(NOTIFICACION, n)
+            }.onFailure { Registro.error("Aviso de instalación pendiente", it) }
+        }
+
+        private const val NOTIFICACION = 301
         private const val DIEZ_MIN = 10 * 60 * 1000L
 
         /** "0.10.0" > "0.9.2". */
@@ -175,14 +219,14 @@ class ReceptorInstalacion : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val confirmar = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                runCatching { contexto.startActivity(confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { Registro.error("Confirmar actualización", it) }
+                Registro.anotar("Actualizar: Android pide confirmar la instalación")
+                Actualizador.avisarPendiente(contexto, confirmar)
             }
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Unit
+            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> Actualizador.pendiente = null
             else -> {
                 Registro.error("Actualizar por sesión", Exception("estado $estado: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}"))
                 val apk = intent.getStringExtra(APK)?.let(::File)?.takeIf { it.exists() } ?: return
-                runCatching { Actualizador.abrirInstalador(contexto, apk) }
+                runCatching { Actualizador.avisarPendiente(contexto, Actualizador.intentInstalador(contexto, apk)) }
             }
         }
     }
