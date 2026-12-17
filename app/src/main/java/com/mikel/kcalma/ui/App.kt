@@ -1037,7 +1037,12 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
             com.mikel.kcalma.ui.entreno.PantallaFichaEjercicio(
                 ej, sesionesE, onAtras = { pila.removeAt(pila.lastIndex) },
                 onEditar = if (ej.propio) ({ pila.add(Destino.CrearEjercicio(editar = ej.id)) }) else null,
-                onBorrar = if (ej.propio) ({ almacenEj.borrar(ej.id); pila.remove(d); aviso("Ejercicio borrado") }) else null,
+                onBorrar = if (ej.propio) ({
+                    // Si una rutina o una sesión lo usa, borrarlo dejaría huecos (o cerraría una sesión a medias)
+                    val enUso = rutinas.any { r -> r.bloques.any { it.ejercicio == ej.id } } || sesionesE.any { s -> s.series.any { it.ejercicio == ej.id } }
+                    if (enUso) aviso("Está en una rutina o en tu historial: quítalo de la rutina y edítalo en vez de borrarlo")
+                    else { almacenEj.borrar(ej.id); pila.remove(d); aviso("Ejercicio borrado") }
+                }) else null,
                 onDenunciar = if (ej.deComunidad) ({ motivo ->
                     alcance.launch {
                         val ok = com.mikel.kcalma.datos.Comunidad.denunciarEjercicio(almacenEj, ej, motivo)
