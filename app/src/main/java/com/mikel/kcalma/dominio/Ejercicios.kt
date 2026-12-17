@@ -24,8 +24,25 @@ import com.mikel.kcalma.dominio.Musculo.TRICEPS
 
 /** Catálogo de ejercicios. Los ids son para siempre: el historial los guarda. */
 object Ejercicios {
-    val todos: List<Ejercicio> get() = TODOS
-    private val TODOS: List<Ejercicio> by lazy { BASE + EjerciciosMas.lista + EjerciciosCardio.lista }
+    /** El catálogo de la app más los ejercicios propios y los de la comunidad (cargados desde el almacén local al arrancar). */
+    val todos: List<Ejercicio> get() = extra.let { if (it.isEmpty()) CATALOGO else CATALOGO + it }
+    private val CATALOGO: List<Ejercicio> by lazy { BASE + EjerciciosMas.lista + EjerciciosCardio.lista }
+
+    @Volatile private var extra: List<Ejercicio> = emptyList()
+    @Volatile private var extraPorId: Map<String, Ejercicio> = emptyMap()
+
+    /** Sube cada vez que cambian los ejercicios extra: las pantallas lo leen para volver a pintarse. */
+    private val versionEstado = androidx.compose.runtime.mutableIntStateOf(0)
+    val version: Int get() = versionEstado.intValue
+
+    /** Pone los ejercicios propios y de la comunidad. Un id del catálogo nunca se pisa. */
+    fun ponerExtra(lista: List<Ejercicio>) {
+        val ids = CATALOGO.map { it.id }.toSet()
+        val limpia = lista.filter { it.id !in ids }.distinctBy { it.id }
+        extra = limpia
+        extraPorId = limpia.associateBy { it.id }
+        versionEstado.intValue++
+    }
     private val BASE: List<Ejercicio> = listOf(
         // ---------- Pierna ----------
         Ejercicio(
@@ -324,8 +341,8 @@ object Ejercicios {
         ),
     )
 
-    private val porId by lazy { TODOS.associateBy { it.id } }
-    fun porId(id: String): Ejercicio? = porId[id]
+    private val porIdCatalogo by lazy { CATALOGO.associateBy { it.id } }
+    fun porId(id: String): Ejercicio? = porIdCatalogo[id] ?: extraPorId[id]
 
     /** Los que se pueden hacer en cada sección. */
     fun de(s: Seccion): List<Ejercicio> = when (s) {

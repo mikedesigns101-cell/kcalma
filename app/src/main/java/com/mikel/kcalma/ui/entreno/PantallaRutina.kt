@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -144,7 +145,13 @@ internal fun BotonTexto(texto: String, onClick: () -> Unit, modifier: Modifier =
 
 /** Ficha de un ejercicio: la figura, cómo se hace, músculos y tu historial. */
 @Composable
-fun PantallaFichaEjercicio(ej: Ejercicio, sesiones: List<Sesion>, onAtras: () -> Unit) {
+fun PantallaFichaEjercicio(
+    ej: Ejercicio, sesiones: List<Sesion>, onAtras: () -> Unit,
+    /** Solo en los ejercicios propios. */
+    onEditar: (() -> Unit)? = null, onBorrar: (() -> Unit)? = null,
+    /** Solo en los de la comunidad: avisa de que está mal con el motivo elegido. */
+    onDenunciar: ((String) -> Unit)? = null,
+) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     var pestana by rememberSaveable { mutableIntStateOf(0) }
@@ -219,6 +226,33 @@ fun PantallaFichaEjercicio(ej: Ejercicio, sesiones: List<Sesion>, onAtras: () ->
                             style = t.cuerpo, color = c.texto,
                         )
                     }
+                }
+            }
+        }
+        if (onEditar != null || onDenunciar != null) item {
+            var preguntar by remember { mutableStateOf(false) }
+            Column(lateral.padding(top = 14.dp).fillMaxWidth().vidrio(RoundedCornerShape(16.dp)).padding(12.dp)) {
+                if (onDenunciar != null) {
+                    Text("Este ejercicio lo ha añadido otro usuario de Kcalma; no es oficial.", style = t.pequeno, color = c.texto2)
+                    if (!preguntar) Text(
+                        "¿Está mal? Avisar", style = t.pequeno, color = c.acento,
+                        modifier = Modifier.padding(top = 4.dp).clickable { preguntar = true }.padding(vertical = 4.dp),
+                    ) else Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Está mal explicado", "No es un ejercicio", "Nombre ofensivo").forEach { motivo ->
+                            Text(
+                                motivo, style = t.diminuto, color = c.texto,
+                                modifier = Modifier.vidrio(RoundedCornerShape(10.dp)).clickable { onDenunciar(motivo) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Text("Ejercicio creado por ti", style = t.pequeno, color = c.texto2)
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Editar", style = t.tituloTarjeta, color = c.acento, modifier = Modifier.clickable { onEditar?.invoke() }.padding(vertical = 4.dp))
+                        if (!preguntar) Text("Borrar", style = t.tituloTarjeta, color = c.aviso, modifier = Modifier.clickable { preguntar = true }.padding(vertical = 4.dp))
+                        else Text("Seguro: borrar", style = t.tituloTarjeta, color = c.aviso, modifier = Modifier.clickable { onBorrar?.invoke() }.padding(vertical = 4.dp))
+                    }
+                    if (preguntar) Text("Se quita de tu biblioteca; tu historial y las rutinas que lo usan lo pierden de vista.", style = t.diminuto, color = c.texto3)
                 }
             }
         }

@@ -10,7 +10,7 @@ import org.json.JSONObject
 /**
  * Copia de seguridad en un archivo JSON que el usuario guarda donde quiera (Drive, Descargas…).
  * Formato 2: perfil, historial de peso, diario (con medidas), entrenos, actividades con GPS, movilidad y grupo de
- * Amigos. La clave de Gemini no va (está cifrada con una llave de este móvil) ni las fotos de progreso.
+ * Amigos, y (campo opcional) los ejercicios propios. La clave de Gemini no va (está cifrada con una llave de este móvil) ni las fotos de progreso.
  */
 object Copia {
     /** El texto de la copia con lo que hay ahora en el móvil. */
@@ -20,7 +20,8 @@ object Copia {
             BuildConfig.VERSION_NAME, System.currentTimeMillis(),
             almacen.exportar(), diario.exportar(), entrenos.exportar(),
             Actividades.de(app).exportar(), AlmacenMovilidad(app).exportar(), Amigos(app).exportar(),
-        ).put("cuenta", Cuenta(app).nombre).put("puntos", AlmacenPuntos(app).exportar()).toString()
+        ).put("cuenta", Cuenta(app).nombre).put("puntos", AlmacenPuntos(app).exportar())
+            .put("ejercicios", AlmacenEjercicios.de(app).exportar()).toString()
     }
 
     suspend fun exportar(contexto: Context, destino: Uri, almacen: AlmacenPerfil, diario: Diario, entrenos: Entrenos) {
@@ -43,6 +44,8 @@ object Copia {
         o.optJSONObject("actividades")?.let { Actividades.de(app).importar(it) }
         o.optJSONObject("movilidad")?.let { AlmacenMovilidad(app).importar(it) }
         o.optJSONObject("amigos")?.let { Amigos(app).importar(it) }
+        // Campo opcional (0.13): las copias anteriores no lo traen y los ejercicios propios del móvil se quedan
+        AlmacenEjercicios.de(app).importar(o.optJSONArray("ejercicios"))
         o.optJSONObject("puntos")?.let { AlmacenPuntos(app).importar(it) }
         almacen.importar(o.getJSONObject("perfil"))
         // El nombre de la cuenta viaja en la copia: al recuperarla en otro móvil sigue siendo el mismo

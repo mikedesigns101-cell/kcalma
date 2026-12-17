@@ -49,6 +49,12 @@ data class Ejercicio(
 ) {
     val conPeso get() = material != Material.CUERPO
 
+    /** Creado por el usuario en este móvil (id «u_…»). Se puede editar y borrar. */
+    val propio get() = id.startsWith(EjerciciosPropios.PREFIJO_PROPIO)
+
+    /** Llegado de la comunidad (id «c_…»). No se edita; si está mal, se avisa. */
+    val deComunidad get() = id.startsWith(EjerciciosPropios.PREFIJO_COMUNIDAD)
+
     /** Texto de un valor de serie: «45 s» si es por tiempo, «45» si son repeticiones. */
     fun valor(n: Int) = if (porTiempo) "$n s" else "$n"
 

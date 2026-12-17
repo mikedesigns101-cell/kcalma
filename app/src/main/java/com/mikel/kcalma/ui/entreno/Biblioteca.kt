@@ -42,14 +42,15 @@ internal fun sinAcentos(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD
 
 /** Todos los ejercicios: buscador y filtros por músculo y material. Al tocar uno se abre su ficha. */
 @Composable
-fun PantallaBiblioteca(onAtras: () -> Unit, onEjercicio: (Ejercicio) -> Unit) {
+fun PantallaBiblioteca(onAtras: () -> Unit, onEjercicio: (Ejercicio) -> Unit, onCrear: (String) -> Unit = {}) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     var busca by rememberSaveable { mutableStateOf("") }
     var musculo by rememberSaveable { mutableStateOf<Musculo?>(null) }
     var material by rememberSaveable { mutableStateOf<Material?>(null) }
-    val todos = Ejercicios.todos
-    val lista = remember(busca, musculo, material) {
+    val version = Ejercicios.version
+    val todos = remember(version) { Ejercicios.todos }
+    val lista = remember(busca, musculo, material, version) {
         val q = sinAcentos(busca.trim())
         todos.filter { e ->
             (q.isEmpty() || sinAcentos(e.nombre).contains(q)) &&
@@ -73,6 +74,7 @@ fun PantallaBiblioteca(onAtras: () -> Unit, onEjercicio: (Ejercicio) -> Unit) {
         Chips(listOf<Musculo?>(null) + Musculo.entries, musculo, { it?.nombre ?: "Todos" }) { musculo = it }
         Chips(listOf<Material?>(null) + Material.entries, material, { it?.nombre ?: "Todo material" }) { material = it }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = MARGEN, end = MARGEN, top = 4.dp, bottom = 120.dp)) {
+            item { BotonCrearEjercicio(busca, lista.isEmpty()) { onCrear(busca) } }
             item { Text("${lista.size} ${if (lista.size == 1) "ejercicio" else "ejercicios"}", style = t.pequeno, color = c.texto3, modifier = Modifier.padding(bottom = 6.dp)) }
             items(lista, key = { it.id }) { e ->
                 Row(
@@ -82,7 +84,10 @@ fun PantallaBiblioteca(onAtras: () -> Unit, onEjercicio: (Ejercicio) -> Unit) {
                     MapaMini(e.principales, e.secundarios, 18.dp)
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(e.nombre, style = t.tituloTarjeta, color = c.texto)
-                        Text(e.material.nombre + " · " + e.principales.joinToString { it.nombre }, style = t.pequeno, color = c.texto2)
+                        Text(
+                            e.material.nombre + " · " + e.principales.joinToString { it.nombre } + if (e.propio) " · Tuyo" else if (e.deComunidad) " · Comunidad" else "",
+                            style = t.pequeno, color = c.texto2,
+                        )
                     }
                     Text("›", style = t.titulo, color = c.texto3)
                 }
