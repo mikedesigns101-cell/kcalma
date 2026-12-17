@@ -1,0 +1,7 @@
+{
+  "id": "r22",
+  "fecha": "2026-12-17T19:21+01:00",
+  "titulo": "Publicada la 0.13.0",
+  "detalle": "Ejercicios creados por cada persona y compartidos con todos (como los alimentos), pasos de hoy en Hoy y en una notificación fija que se enciende y apaga en Perfil, Google Fit por Health Connect, pull-through con kettlebell y la animación propia del halo. Propuestas #23, #24 y #25 y petición de Mikel. Publicada sin probar en el emulador (la virtualización de Windows estaba apagada); Mikel lo eligió. Pasó la revisión de código y se arreglaron sus 8 puntos.",
+  "tecnico": "Release v0.13.0, versionCode 28, SHA-256 919ae71d64100cae61eeba2f77800ac92054f7cf9e271f995ac23ea188caaa9c. 191 tests. Nuevo: EjerciciosPropios.kt, AlmacenEjercicios.kt, CrearEjercicio.kt, NotificacionPasos.kt, comunidad/ejercicios.py + workflow ejercicios.yml (etiquetas ejercicio y ejercicio-mal). Patron.HALO."
+}
