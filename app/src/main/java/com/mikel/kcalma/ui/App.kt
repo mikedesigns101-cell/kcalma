@@ -124,6 +124,8 @@ private sealed interface Destino {
     data class Ejercicio(val id: String) : Destino
     data class EditarRutina(val rutina: com.mikel.kcalma.dominio.Rutina) : Destino
     data object Biblioteca : Destino
+    /** [editar]: id de un ejercicio propio; si no, se crea uno nuevo (con [nombre] ya escrito). */
+    data class CrearEjercicio(val nombre: String = "", val editar: String? = null) : Destino
     data object Historial : Destino
     data object Amigos : Destino
     data class Dia(val fecha: String) : Destino
@@ -143,6 +145,13 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     val pila = remember { mutableStateListOf<Destino>() }
+    // Ejercicios propios y de la comunidad: se cargan antes de pintar nada, para que cualquier id se resuelva
+    val almacenEj = remember { com.mikel.kcalma.datos.AlmacenEjercicios.de(contexto).also { it.cargar() } }
+    /** Guarda un ejercicio propio (al momento en biblioteca y editor) y, si se pide y no se mandó ya, lo comparte. */
+    fun guardarEjercicio(e: com.mikel.kcalma.dominio.Ejercicio, compartir: Boolean) {
+        almacenEj.guardar(e)
+        if (compartir && !almacenEj.yaEnviado(e.id)) alcance.launch { if (com.mikel.kcalma.datos.Comunidad.enviarEjercicio(e)) almacenEj.marcarEnviado(e.id) }
+    }
     // Movilidad: sus propias SharedPreferences; no cuenta como entreno
     val movAlmacen = remember { com.mikel.kcalma.datos.AlmacenMovilidad(contexto) }
     var movEstado by remember { mutableStateOf(movAlmacen.leer()) }
@@ -186,6 +195,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         val trabajo = alcance.launch {
             val v = actualizador.comprobar(); if (descarga == null) nueva = v
             com.mikel.kcalma.datos.Comunidad.sincronizar(contexto.applicationContext, repo.diario)
+            com.mikel.kcalma.datos.Comunidad.sincronizarEjercicios(contexto.applicationContext)
             repo.correcciones.sincronizar()
             repo.correcciones.enviarPendientes()
         }
@@ -619,6 +629,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         is Destino.Ejercicio -> "Ejercicio ${d.id}"
         is Destino.EditarRutina -> "Editor de rutina"
         Destino.Biblioteca -> "Biblioteca de ejercicios"
+        is Destino.CrearEjercicio -> "Crear ejercicio"
         Destino.Historial -> "Historial"
         Destino.Amigos -> "Amigos"
         is Destino.Dia -> "Día del historial"
@@ -753,6 +764,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
                     aviso("Buscando actualizaciones…")
                     // De paso se baja ya la lista de alimentos de la comunidad, sin esperar al día siguiente
                     alcance.launch { com.mikel.kcalma.datos.Comunidad.sincronizar(contexto.applicationContext, repo.diario, forzar = true) }
+                    alcance.launch { com.mikel.kcalma.datos.Comunidad.sincronizarEjercicios(contexto.applicationContext, forzar = true) }
                     alcance.launch {
                         val v = actualizador.comprobar(forzar = true)
                         if (v == null) aviso("Tienes la última versión (${com.mikel.kcalma.BuildConfig.VERSION_NAME})")
@@ -848,6 +860,7 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         }
         is Destino.EditarRutina -> com.mikel.kcalma.ui.entreno.PantallaEditorRutina(
             inicial = d.rutina,
+            onCrearEjercicio = { e, compartir -> guardarEjercicio(e, compartir); aviso("Ejercicio guardado") },
             onAtras = { pila.removeAt(pila.lastIndex) },
             onGuardar = { nueva ->
                 alcance.launch {
@@ -952,9 +965,27 @@ fun App(perfil: Perfil, repo: Repositorio, almacen: AlmacenPerfil, tema: Tema, a
         Destino.Biblioteca -> com.mikel.kcalma.ui.entreno.PantallaBiblioteca(
             onAtras = { pila.removeAt(pila.lastIndex) },
             onEjercicio = { pila.add(Destino.Ejercicio(it.id)) },
+            onCrear = { pila.add(Destino.CrearEjercicio(it)) },
+        )
+        is Destino.CrearEjercicio -> com.mikel.kcalma.ui.entreno.PantallaCrearEjercicio(
+            inicial = d.editar?.let { com.mikel.kcalma.dominio.Ejercicios.porId(it) },
+            nombreInicial = d.nombre,
+            onAtras = { pila.remove(d) },
+            onGuardar = { e, compartir -> guardarEjercicio(e, compartir); pila.remove(d); aviso("Ejercicio guardado") },
         )
         is Destino.Ejercicio -> com.mikel.kcalma.dominio.Ejercicios.porId(d.id)?.let { ej ->
-            com.mikel.kcalma.ui.entreno.PantallaFichaEjercicio(ej, sesionesE) { pila.removeAt(pila.lastIndex) }
+            com.mikel.kcalma.ui.entreno.PantallaFichaEjercicio(
+                ej, sesionesE, onAtras = { pila.removeAt(pila.lastIndex) },
+                onEditar = if (ej.propio) ({ pila.add(Destino.CrearEjercicio(editar = ej.id)) }) else null,
+                onBorrar = if (ej.propio) ({ almacenEj.borrar(ej.id); pila.remove(d); aviso("Ejercicio borrado") }) else null,
+                onDenunciar = if (ej.deComunidad) ({ motivo ->
+                    alcance.launch {
+                        val ok = com.mikel.kcalma.datos.Comunidad.denunciarEjercicio(almacenEj, ej, motivo)
+                        aviso(if (ok) "Gracias: se retira para todos hasta revisarlo" else "Quitado de tu móvil. No se pudo avisar a los demás.")
+                    }
+                    pila.remove(d)
+                }) else null,
+            )
         } ?: LaunchedEffect(d) { pila.remove(d) }
         is Destino.Sesion -> {
             val s = sesionesE.firstOrNull { it.id == d.id }

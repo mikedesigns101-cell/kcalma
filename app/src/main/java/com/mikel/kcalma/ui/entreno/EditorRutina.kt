@@ -54,11 +54,16 @@ private fun sinTildes(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PantallaEditorRutina(inicial: Rutina, onAtras: () -> Unit, onGuardar: (Rutina) -> Unit) {
+fun PantallaEditorRutina(
+    inicial: Rutina, onAtras: () -> Unit, onGuardar: (Rutina) -> Unit,
+    /** Guarda el ejercicio creado (y lo comparte si se pide). */
+    onCrearEjercicio: (com.mikel.kcalma.dominio.Ejercicio, Boolean) -> Unit = { _, _ -> },
+) {
     val c = KcalmaTheme.colores
     val t = KcalmaTheme.tipo
     var r by remember { mutableStateOf(inicial) }
     var anadir by remember { mutableStateOf(false) }
+    var crearNombre by remember { mutableStateOf<String?>(null) }
     val lateral = Modifier.padding(horizontal = MARGEN)
     fun bloques(f: (MutableList<BloqueRutina>) -> Unit) { r = r.copy(bloques = r.bloques.toMutableList().also(f)) }
     val (p, s) = r.musculos()
@@ -173,7 +178,8 @@ fun PantallaEditorRutina(inicial: Rutina, onAtras: () -> Unit, onGuardar: (Rutin
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = c.hoja,
         ) {
-            val lista = Ejercicios.de(r.seccion).filter { sinTildes(it.nombre).contains(sinTildes(busca.trim())) }
+            val version = Ejercicios.version
+            val lista = remember(r.seccion, version, busca) { Ejercicios.de(r.seccion) }.filter { sinTildes(it.nombre).contains(sinTildes(busca.trim())) }
             Column(Modifier.padding(horizontal = MARGEN)) {
                 BasicTextField(
                     busca, { busca = it }, singleLine = true,
@@ -182,6 +188,7 @@ fun PantallaEditorRutina(inicial: Rutina, onAtras: () -> Unit, onGuardar: (Rutin
                     decorationBox = { campo -> Box { if (busca.isEmpty()) Text("Buscar ejercicio", style = t.cuerpo, color = c.texto3); campo() } },
                 )
                 LazyColumn(Modifier.heightIn(max = 520.dp).padding(top = 8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    item { BotonCrearEjercicio(busca, lista.isEmpty()) { crearNombre = busca; anadir = false } }
                     items(lista, key = { it.id }) { ej ->
                         Row(
                             Modifier.padding(bottom = 6.dp).fillMaxWidth().vidrio(RoundedCornerShape(16.dp)).clickable {
@@ -200,6 +207,20 @@ fun PantallaEditorRutina(inicial: Rutina, onAtras: () -> Unit, onGuardar: (Rutin
                     }
                 }
             }
+        }
+    }
+    // El formulario va encima del editor (no es otra pantalla) para no perder lo que ya has puesto en la rutina
+    crearNombre?.let { nombreIni ->
+        androidx.activity.compose.BackHandler { crearNombre = null }
+        Box(Modifier.fillMaxSize()) {
+            PantallaCrearEjercicio(
+                inicial = null, nombreInicial = nombreIni, onAtras = { crearNombre = null },
+                onGuardar = { e, compartir ->
+                    onCrearEjercicio(e, compartir)
+                    bloques { it.add(BloqueRutina(e.id, repsMin = if (e.porTiempo) 30 else 8, repsMax = if (e.porTiempo) 60 else 12, descanso = if (e.conPeso) 120 else 60)) }
+                    crearNombre = null
+                },
+            )
         }
     }
 }
