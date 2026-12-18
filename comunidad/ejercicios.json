@@ -35,5 +35,21 @@
   "por_tiempo": false,
   "fecha": "2026-12-18",
   "incidencia": 27
+ },
+ {
+  "id": "c_3",
+  "nombre": "Militar Press De Rodillas",
+  "material": "CUERPO",
+  "patron": "PRESS_VERTICAL",
+  "principales": [
+   "HOMBRO"
+  ],
+  "secundarios": [],
+  "pasos": [],
+  "error": "",
+  "por_lado": false,
+  "por_tiempo": false,
+  "fecha": "2026-12-18",
+  "incidencia": 28
  }
 ]
