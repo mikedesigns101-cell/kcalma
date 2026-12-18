@@ -1,1 +1,18 @@
-[]
+[
+ {
+  "id": "c_1",
+  "nombre": "Trident Seated",
+  "material": "KETTLEBELL",
+  "patron": "PRESS_VERTICAL",
+  "principales": [
+   "HOMBRO"
+  ],
+  "secundarios": [],
+  "pasos": [],
+  "error": "",
+  "por_lado": false,
+  "por_tiempo": false,
+  "fecha": "2026-12-18",
+  "incidencia": 26
+ }
+]
