@@ -14,5 +14,26 @@
   "por_tiempo": false,
   "fecha": "2026-12-18",
   "incidencia": 26
+ },
+ {
+  "id": "c_2",
+  "nombre": "Remo Alto De Rodillas",
+  "material": "CUERPO",
+  "patron": "PRESS_VERTICAL",
+  "principales": [
+   "HOMBRO",
+   "ANTEBRAZO",
+   "DORSAL"
+  ],
+  "secundarios": [],
+  "pasos": [
+   "De rodillas",
+   "subes hasta hombres con las dos manos en la keetlebell"
+  ],
+  "error": "",
+  "por_lado": false,
+  "por_tiempo": false,
+  "fecha": "2026-12-18",
+  "incidencia": 27
  }
 ]
